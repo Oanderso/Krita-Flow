@@ -1,0 +1,71 @@
+name: Publish Android preview
+
+on:
+  workflow_run:
+    workflows: ["Android arm64 preview"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: krita-flow-preview-release
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the built revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Download the successful APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Krita-Flow-arm64-preview
+          path: release-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Prepare release APK
+        id: apk
+        shell: bash
+        run: |
+          mapfile -t apks < <(find release-artifact -type f -name '*.apk' -print)
+          if (( ${#apks[@]} != 1 )); then
+            printf 'Expected exactly one APK, found %d\n' "${#apks[@]}" >&2
+            exit 1
+          fi
+          cp "${apks[0]}" Krita-Flow-arm64-preview.apk
+          sha256sum Krita-Flow-arm64-preview.apk > Krita-Flow-arm64-preview.apk.sha256
+          printf 'sha=%s\n' "${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Update Latest Preview release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILT_SHA: ${{ steps.apk.outputs.sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        shell: bash
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git tag -f preview "$BUILT_SHA"
+          git push origin refs/tags/preview --force
+
+          notes=$(printf '%s\n\n%s\n%s\n' \
+            'Automated ARM64 Android preview build of Krita Flow.' \
+            "Source commit: $BUILT_SHA" \
+            "Build: $RUN_URL")
+
+          if gh release view preview >/dev/null 2>&1; then
+            gh release edit preview --title 'Krita Flow — Latest Preview' --notes "$notes" --prerelease
+            gh release upload preview Krita-Flow-arm64-preview.apk Krita-Flow-arm64-preview.apk.sha256 --clobber
+          else
+            gh release create preview Krita-Flow-arm64-preview.apk Krita-Flow-arm64-preview.apk.sha256 \
+              --target "$BUILT_SHA" --title 'Krita Flow — Latest Preview' --notes "$notes" --prerelease
+          fi

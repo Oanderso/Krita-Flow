@@ -31,6 +31,8 @@ The complete source is already imported. The initial import workflow [run 496152
 
 For routine development use [Actions → Android arm64 preview](https://github.com/Oanderso/Krita-Flow/actions/workflows/android.yml).
 
+After a successful `main` build, `.github/workflows/publish-preview.yml` downloads that run's `Krita-Flow-arm64-preview` artifact, requires exactly one APK, generates a SHA-256 checksum and updates the prerelease tagged `preview`. The tag and assets intentionally move to the newest successful source revision. Failed or branch builds cannot update the release. The publishing job has read-only Actions access and write access to repository contents for the tag and release assets.
+
 The workflow is triggered manually and by pushes to `main` affecting `libs/`, `krita/`, `plugins/`, `packaging/`, `flow/build-android.sh`, `flow/test-*` or `.github/workflows/android.yml`. It also supports a callable mode with a specific source ref so the import workflow can build the newly imported commit. A documentation-only commit does not trigger a native build.
 
 ```mermaid

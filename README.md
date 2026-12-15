@@ -8,6 +8,10 @@ Krita Flow is an independent Android-focused fork that builds on KDE Krita's pai
 - [Android build, signing, and regression testing guide](flow/BUILD_AND_TEST.md)
 - [Android APK builds](https://github.com/Oanderso/Krita-Flow/actions/workflows/android.yml)
 
+## Download
+
+The newest successful ARM64 Android build is published under [Krita Flow — Latest Preview](https://github.com/Oanderso/Krita-Flow/releases/tag/preview). The release includes the APK and its SHA-256 checksum. Preview builds are intended for testing and have not yet completed the full physical-device regression matrix.
+
 The following original upstream Krita README is retained for project context and attribution. Its pipeline badges and branch status refer to upstream KDE Krita.
 
 ---
