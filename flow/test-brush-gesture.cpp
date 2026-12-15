@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+#include "../libs/ui/input/FlowBrushGesture.h"
+#include <cassert>
+#include <cmath>
+
+int main()
+{
+    using Axis = FlowBrushGesture::Axis;
+    FlowBrushGesture gesture;
+    gesture.begin(20, .5, 1000);
+    assert(gesture.update(5, -4) == Axis::None);
+    assert(gesture.update(20, 20) == Axis::None);
+    assert(gesture.update(30, 8) == Axis::Size);
+    assert(gesture.update(1, -200) == Axis::Size);
+    assert(gesture.size(120) == 40);
+    assert(gesture.size(-120) == 10);
+    assert(gesture.size(10000) == 1000);
+    assert(gesture.size(-10000) == .01);
+    gesture.begin(20, .5, 1000);
+    assert(gesture.update(3, -15) == Axis::Opacity);
+    assert(gesture.update(200, 1) == Axis::Opacity);
+    assert(gesture.opacity(-150) == 1);
+    assert(gesture.opacity(150) == 0);
+    assert(std::abs(gesture.opacity(-60) - .7) < 1e-9);
+    assert(std::abs(gesture.opacity(60) - .3) < 1e-9);
+}

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -eo pipefail
+src=$(cd "$(dirname "$0")/.." && pwd)
+cd "$src"
+export KDECI_ANDROID_ABI="${KDECI_ANDROID_ABI:-arm64-v8a}"
+# The KDE builder sets the SDK/NDK and host tools in this script.
+source /var/lib/ci-files/setup-environment.sh
+set -u
+export KDECI_WORKDIR_PATH=/tmp/flow-build
+export KDECI_CACHE_PATH=/tmp/flow-cache/artifacts
+export KDECI_CC_CACHE=/tmp/flow-cache/ccache
+export KDECI_GITLAB_SERVER=https://invent.kde.org/
+export KDECI_PACKAGE_PROJECT="teams/ci-artifacts/krita-android-$KDECI_ANDROID_ABI"
+export KDECI_BUILD_TYPE=Release
+export KDECI_COMPRESS_PACKAGES_ON_DOWNLOAD=False
+export KDECI_SKIP_ECM_ANDROID_TOOLCHAIN=True
+export KRITACI_ANDROID_PACKAGE_TYPE=debug
+export KDECI_EXTRA_CMAKE_ARGS='-DHIDE_SAFE_ASSERTS=OFF -DBUILD_TESTING=OFF -DBUILD_WITH_QT6=OFF'
+export CI_COMMIT_REF_PROTECTED=true
+mkdir -p "$KDECI_WORKDIR_PATH" "$KDECI_CACHE_PATH" "$KDECI_CC_CACHE"
+git config --global --add safe.directory "$src"
+fetch_pinned() {
+    local url=$1 sha=$2 dest=$3
+    git init -q "$dest"
+    git -C "$dest" fetch --depth=1 "$url" "$sha"
+    git -C "$dest" checkout --detach FETCH_HEAD
+    test "$(git -C "$dest" rev-parse HEAD)" = "$sha"
+}
+fetch_pinned https://invent.kde.org/packaging/krita-deps-management.git 3e9eb8a143c114aa33520421a67c8edfeef649ee /tmp/krita-deps-management
+fetch_pinned https://invent.kde.org/packaging/krita-ci-utilities.git b591f0ef834d061329707e8841b97ff6a0b3c48b /tmp/krita-deps-management/ci-utilities
+export KDECI_REPO_METADATA_PATH=/tmp/krita-deps-management/repo-metadata
+export CMAKE_TOOLCHAIN_FILE=/tmp/krita-deps-management/tools/android-toolchain-krita.cmake
+python3 -m venv /tmp/flow-venv --upgrade-deps
+source /tmp/flow-venv/bin/activate
+python -m pip install -r /tmp/krita-deps-management/requirements.txt
+unset VIRTUAL_ENV
+python -u /tmp/krita-deps-management/tools/generate-deps-file.py -s /tmp/krita-deps-management/latest/krita-deps.yml -o .kde-ci.yml
+python -u /tmp/krita-deps-management/ci-utilities/run-ci-build.py --project krita --branch master --platform "Android/$KDECI_ANDROID_ABI/Qt5/Shared" --only-build --skip-publishing 2>&1 | tee /out/build-krita.log
+python -u build-tools/ci-scripts/build-android-package.py 2>&1 | tee /out/build-apk.log
+shopt -s nullglob
+apks=("$KDECI_WORKDIR_PATH"/krita/_packaging/*.apk)
+(( ${#apks[@]} == 1 )) || { echo "Expected one APK, got ${#apks[@]}"; exit 1; }
+apksigner="$KDECI_ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+if [[ -n "${FLOW_KEYSTORE_BASE64:-}" ]]; then
+    : "${FLOW_KEYSTORE_PASSWORD:?}" "${FLOW_KEY_ALIAS:?}" "${FLOW_KEY_PASSWORD:?}"
+    keyfile=$(mktemp)
+    trap 'rm -f "$keyfile"' EXIT
+    printf '%s' "$FLOW_KEYSTORE_BASE64" | base64 -d > "$keyfile"
+    "$apksigner" sign --ks "$keyfile" --ks-key-alias "$FLOW_KEY_ALIAS" --ks-pass env:FLOW_KEYSTORE_PASSWORD --key-pass env:FLOW_KEY_PASSWORD --out "/out/Krita-Flow-$KDECI_ANDROID_ABI.apk" "${apks[0]}"
+else
+    echo 'No persistent signing key configured. This is a disposable debug-signed preview.'
+    cp "${apks[0]}" "/out/Krita-Flow-$KDECI_ANDROID_ABI.apk"
+fi
+"$apksigner" verify --verbose --print-certs "/out/Krita-Flow-$KDECI_ANDROID_ABI.apk"

@@ -9,7 +9,18 @@ permissions:
 jobs:
   import:
     runs-on: ubuntu-24.04
+    outputs:
+      source_commit: ${{ steps.import.outputs.source_commit }}
     steps:
       - uses: actions/checkout@v5
       - name: Import source and apply Flow changes
+        id: import
         run: bash flow/import-upstream.sh
+  build:
+    needs: import
+    uses: ./.github/workflows/android.yml
+    permissions:
+      contents: read
+    with:
+      source_ref: ${{ needs.import.outputs.source_commit }}
+    secrets: inherit

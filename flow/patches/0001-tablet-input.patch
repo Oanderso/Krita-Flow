@@ -1,0 +1,621 @@
+diff --git a/krita/data/input/CMakeLists.txt b/krita/data/input/CMakeLists.txt
+index caa5b73..4193eda 100644
+--- a/krita/data/input/CMakeLists.txt
++++ b/krita/data/input/CMakeLists.txt
+@@ -1,6 +1,7 @@
+ install(FILES
+     clipstudiopaintcompatible.profile
+     kritadefault.profile
++    kritaflow.profile
+     painttoolsaicompatible.profile
+     photoshopcompatible.profile
+     DESTINATION  ${KDE_INSTALL_DATADIR}/krita/input
+diff --git a/krita/data/input/kritaflow.profile b/krita/data/input/kritaflow.profile
+new file mode 100644
+index 0000000..9723be2
+--- /dev/null
++++ b/krita/data/input/kritaflow.profile
+@@ -0,0 +1,82 @@
++[Alternate Invocation]
++0={1;2;[1000023,1000020];1;0;0}
++1={0;2;[1000021,1000020];1;0;0}
++2={5;2;[1000021];2;0;0}
++3={3;2;[1000021,1000023];2;0;0}
++4={2;2;[1000023,1000021];1;0;0}
++5={4;2;[1000021];1;0;0}
++6={4;4;[];0;0;b}
++
++[Change Primary Setting]
++0={0;2;[1000020];1;0;0}
++
++[Exposure or Gamma]
++0={0;2;[59];1;0;0}
++
++[General]
++name=Krita Flow
++version=6
++
++[Pan Canvas]
++0={0;5;[];0;0;2}
++1={0;2;[20];1;0;0}
++2={0;2;[];4;0;0}
++3={1;1;[];0;0;0}
++4={2;1;[];0;0;0}
++5={3;1;[];0;0;0}
++6={4;1;[];0;0;0}
++7={0;3;[];0;5;0}
++8={0;4;[];0;0;6}
++
++[Rotate Canvas]
++0={0;2;[1000020,20];1;0;0}
++1={1;2;[1000020,1000023,20];1;0;0}
++2={0;2;[1000020];4;0;0}
++3={2;1;[34];0;0;0}
++4={4;1;[35];0;0;0}
++5={3;1;[36];0;0;0}
++6={0;5;[];0;0;3}
++
++[Select Layer]
++0={1;2;[1000020,52];1;0;0}
++1={0;2;[52];1;0;0}
++
++[Show Popup Widget]
++0={0;2;[];2;0;0}
++1={0;4;[];0;0;1}
++
++[Switch Time]
++0={0;1;[1000014];0;0;0}
++1={1;1;[1000012];0;0;0}
++
++[Tool Invocation]
++0={3;2;[56];1;0;0}
++1={1;1;[1000005];0;0;0}
++2={0;2;[];1;0;0}
++3={1;1;[1000004];0;0;0}
++4={2;1;[1000000];0;0;0}
++
++[Zoom Canvas]
++0={2;1;[2b];0;0;0}
++1={4;1;[31];0;0;0}
++10={5;1;[32];0;0;0}
++11={0;5;[];0;0;1}
++12={8;2;[1000021,1000023];4;0;0}
++2={3;1;[2d];0;0;0}
++3={2;1;[3d];0;0;0}
++4={3;3;[];0;2;0}
++5={2;3;[];0;1;0}
++6={7;2;[1000021];4;0;0}
++7={7;2;[1000021,20];1;0;0}
++8={6;1;[33];0;0;0}
++9={8;2;[1000021,1000023,20];1;0;0}
++
++[Zoom and Rotate Canvas]
++0={0;4;[];0;0;7}
++
++[Touch Gestures]
++0={0;4;[];0;0;2}
++1={1;4;[];0;0;3}
++2={2;4;[];0;0;4}
++3={3;2;[];20;0;0}
++4={f;4;[];0;0;8}
+diff --git a/krita/main.cc b/krita/main.cc
+index e681222..f486476 100644
+--- a/krita/main.cc
++++ b/krita/main.cc
+@@ -37,6 +37,8 @@
+ 
+ #include <KisApplication.h>
+ #include <KisMainWindow.h>
++#include <QAction>
++#include <kactioncollection.h>
+ #include <KisSupportedArchitectures.h>
+ #include <KisUsageLogger.h>
+ #include <KoConfig.h>
+@@ -159,6 +161,20 @@ void resetRotation()
+ #endif
+ 
+ #ifdef Q_OS_ANDROID
++extern "C" JNIEXPORT void JNICALL
++Java_org_krita_android_JNIWrappers_toggleFlowEraser(JNIEnv *, jclass)
++{
++    auto *app = QCoreApplication::instance();
++    if (!app) return;
++    QMetaObject::invokeMethod(app, [] {
++        if (!KisPart::exists() || QApplication::activeModalWidget()) return;
++        auto *window = KisPart::instance()->currentMainwindow();
++        if (!window) return;
++        auto *action = window->actionCollection()->action(QStringLiteral("erase_action"));
++        if (action && action->isEnabled()) action->trigger();
++    }, Qt::QueuedConnection);
++}
++
+ extern "C" JNIEXPORT void JNICALL
+ Java_org_krita_android_JNIWrappers_saveState(JNIEnv* /*env*/,
+                                              jobject /*obj*/,
+diff --git a/libs/ui/KisMainWindow.cpp b/libs/ui/KisMainWindow.cpp
+index 60ad820..752f503 100644
+--- a/libs/ui/KisMainWindow.cpp
++++ b/libs/ui/KisMainWindow.cpp
+@@ -47,6 +47,7 @@
+ #include <QTemporaryDir>
+ #include <QScrollArea>
+ #include <QActionGroup>
++#include <QToolButton>
+ 
+ #include <kactioncollection.h>
+ #include <kactionmenu.h>
+@@ -676,6 +677,55 @@ KisMainWindow::KisMainWindow(QUuid uuid)
+         }
+     }
+ 
++#ifdef Q_OS_ANDROID
++    // Use the existing Krita actions and dockers, so tool state and document
++    // edits remain synchronized with the desktop UI and keyboard shortcuts.
++    auto *flowToolbar = new KisToolBar(QStringLiteral("FlowQuickTools"), this, false);
++    flowToolbar->setWindowTitle(i18n("Flow Quick Tools"));
++    flowToolbar->setAllowedAreas(Qt::LeftToolBarArea | Qt::RightToolBarArea);
++    flowToolbar->setIconSize(QSize(30, 30));
++    flowToolbar->setMovable(false);
++    flowToolbar->setFloatable(false);
++    flowToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
++    addToolBar(Qt::RightToolBarArea, flowToolbar);
++
++    auto addDockerButton = [this, flowToolbar](const QString &id, const QString &label, const QString &icon) {
++        if (auto *docker = dockWidget(id)) {
++            auto *button = new QToolButton(flowToolbar);
++            button->setText(label);
++            button->setToolTip(label);
++            button->setAccessibleName(label);
++            button->setIcon(KisIconUtils::loadIcon(icon));
++            button->setIconSize(QSize(30, 30));
++            button->setMinimumSize(48, 48);
++            button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
++            button->setCheckable(true);
++            button->setChecked(!docker->isHidden());
++            connect(button, &QToolButton::clicked, docker, &QDockWidget::setVisible);
++            connect(docker, &QDockWidget::visibilityChanged, button, &QToolButton::setChecked);
++            flowToolbar->addWidget(button);
++        }
++    };
++    addDockerButton(QStringLiteral("ColorSelectorNg"), i18n("Color"), QStringLiteral("extended_color_selector"));
++    addDockerButton(QStringLiteral("KisLayerBox"), i18n("Layers"), QStringLiteral("visible"));
++    addDockerButton(QStringLiteral("PresetDocker"), i18n("Brushes"), QStringLiteral("paintop_settings_01"));
++    flowToolbar->addSeparator();
++
++    for (const QString &name : {QStringLiteral("KritaShape/KisToolBrush"),
++                                QStringLiteral("erase_action"),
++                                QStringLiteral("KritaSelected/KisToolColorSampler"),
++                                QStringLiteral("KisToolSelectOutline"),
++                                QStringLiteral("KisToolTransform"),
++                                QStringLiteral("edit_undo"),
++                                QStringLiteral("edit_redo")}) {
++        if (auto *action = actionCollection()->action(name)) {
++            flowToolbar->addAction(action);
++            if (auto *button = flowToolbar->widgetForAction(action)) button->setMinimumSize(48, 48);
++        }
++    }
++    toolbarList.append(flowToolbar->toggleViewAction());
++#endif
++
+     plugActionList("toolbarlist", toolbarList);
+     d->toolbarList = toolbarList;
+ 
+diff --git a/libs/ui/input/FlowBrushGesture.h b/libs/ui/input/FlowBrushGesture.h
+new file mode 100644
+index 0000000..600a698
+--- /dev/null
++++ b/libs/ui/input/FlowBrushGesture.h
+@@ -0,0 +1,48 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef FLOW_BRUSH_GESTURE_H
++#define FLOW_BRUSH_GESTURE_H
++
++#include <algorithm>
++#include <cmath>
++
++// Shared calculation for the native canvas action and the standalone tests.
++class FlowBrushGesture
++{
++public:
++    enum class Axis { None, Size, Opacity };
++
++    void begin(double size, double opacity, double maxSize)
++    {
++        m_axis = Axis::None;
++        m_maxSize = std::max(0.01, maxSize);
++        m_size = std::clamp(size, 0.01, m_maxSize);
++        m_opacity = std::clamp(opacity, 0.0, 1.0);
++    }
++
++    Axis update(double dx, double dy)
++    {
++        if (m_axis == Axis::None && std::max(std::abs(dx), std::abs(dy)) >= 12.0) {
++            // Require a dominant axis before committing to either brush property.
++            if (std::abs(dx) > std::abs(dy) * 1.25) m_axis = Axis::Size;
++            else if (std::abs(dy) > std::abs(dx) * 1.25) m_axis = Axis::Opacity;
++        }
++        return m_axis;
++    }
++
++    double size(double dx) const
++    {
++        return std::clamp(m_size * std::exp2(dx / 120.0), 0.01, m_maxSize);
++    }
++
++    double opacity(double dy) const
++    {
++        return std::clamp(m_opacity - dy / 300.0, 0.0, 1.0);
++    }
++
++private:
++    Axis m_axis = Axis::None;
++    double m_size = 1.0;
++    double m_opacity = 1.0;
++    double m_maxSize = 1000.0;
++};
++#endif
+diff --git a/libs/ui/input/KisTouchGestureAction.cpp b/libs/ui/input/KisTouchGestureAction.cpp
+index e8b1005..2e633d4 100644
+--- a/libs/ui/input/KisTouchGestureAction.cpp
++++ b/libs/ui/input/KisTouchGestureAction.cpp
+@@ -8,6 +8,13 @@
+ #include <KisMainWindow.h>
+ #include <KisPart.h>
+ #include <QAction>
++#include <QIcon>
++#include <QTouchEvent>
++#include <kis_canvas2.h>
++#include <kis_canvas_resource_provider.h>
++#include <kis_image_config.h>
++#include <kis_input_manager.h>
++#include <KisViewManager.h>
+ #include <kactioncollection.h>
+ #include <kis_debug.h>
+ 
+@@ -33,17 +40,37 @@ KisTouchGestureAction::KisTouchGestureAction()
+     shortcuts.insert(i18n("Freehand Selection Tool"), KisToolSelectContiguous);
+     shortcuts.insert(i18n("Activate Move Tool"), KisToolMove);
+     shortcuts.insert(i18n("Activate Transform Tool"), KisToolTransform);
++    shortcuts.insert(i18n("Adjust brush size horizontally or opacity vertically"), FlowAdjustBrush);
+     setShortcutIndexes(shortcuts);
+ }
+ 
+ void KisTouchGestureAction::begin(int shortcut, QEvent *event)
+ {
+-    Q_UNUSED(event)
+     m_shortcut = shortcut;
++    m_flowActive = false;
++    if (shortcut != FlowAdjustBrush) return;
++
++    auto *touch = dynamic_cast<QTouchEvent *>(event);
++    auto *manager = inputManager();
++    auto *view = manager && manager->canvas() ? manager->canvas()->viewManager() : nullptr;
++    if (!touch || !view || touch->touchPoints().size() != 3 ||
++        (touch->touchPointStates() & Qt::TouchPointReleased)) return;
++
++    auto *resources = view->canvasResourceProvider();
++    if (!resources) return;
++    m_flowOrigin = QPointF();
++    for (const auto &point : touch->touchPoints()) m_flowOrigin += point.pos();
++    m_flowOrigin /= 3.0;
++    m_flowGesture.begin(resources->size(), resources->opacity(), KisImageConfig(true).maxBrushSize());
++    m_flowActive = true;
+ }
+ 
+ void KisTouchGestureAction::end(QEvent *event)
+ {
++    if (m_shortcut == FlowAdjustBrush) {
++        m_flowActive = false;
++        return;
++    }
+     Q_UNUSED(event)
+ 
+     QString actionName;
+@@ -90,6 +117,8 @@ void KisTouchGestureAction::end(QEvent *event)
+     case KisToolTransform:
+         actionName = QStringLiteral("KisToolTransform");
+         break;
++    case FlowAdjustBrush:
++        break;
+     case ToggleEraserPreset:
+         actionName = QStringLiteral("eraser_preset_action");
+         break;
+@@ -98,7 +127,9 @@ void KisTouchGestureAction::end(QEvent *event)
+     if (actionName.isEmpty()) {
+         qWarning("KisTouchGestureAction: Unhandled shortcut %d", m_shortcut);
+     } else {
+-        KisKActionCollection *actionCollection = KisPart::instance()->currentMainwindow()->actionCollection();
++        auto *window = KisPart::instance()->currentMainwindow();
++        if (!window) return;
++        KisKActionCollection *actionCollection = window->actionCollection();
+         QAction *action = actionCollection->action(actionName);
+         if (action) {
+             action->trigger();
+@@ -114,3 +145,35 @@ int KisTouchGestureAction::priority() const
+ {
+     return 6;
+ }
++
++void KisTouchGestureAction::inputEvent(QEvent *event)
++{
++    if (!m_flowActive || m_shortcut != FlowAdjustBrush) return;
++    auto *touch = dynamic_cast<QTouchEvent *>(event);
++    if (!touch || touch->type() != QEvent::TouchUpdate || touch->touchPoints().size() != 3 ||
++        (touch->touchPointStates() & (Qt::TouchPointPressed | Qt::TouchPointReleased))) return;
++    auto *manager = inputManager();
++    auto *view = manager && manager->canvas() ? manager->canvas()->viewManager() : nullptr;
++    if (!view || !view->canvasResourceProvider()) return;
++
++    QPointF centroid;
++    for (const auto &point : touch->touchPoints()) centroid += point.pos();
++    const QPointF delta = centroid / 3.0 - m_flowOrigin;
++    auto *resources = view->canvasResourceProvider();
++    switch (m_flowGesture.update(delta.x(), delta.y())) {
++    case FlowBrushGesture::Axis::Size: {
++        const qreal size = m_flowGesture.size(delta.x());
++        resources->setSize(size);
++        view->showFloatingMessage(i18n("Brush size: %1 px", QString::number(size, 'f', 1)), QIcon(), 750, KisFloatingMessage::Low);
++        break;
++    }
++    case FlowBrushGesture::Axis::Opacity: {
++        const qreal opacity = m_flowGesture.opacity(delta.y());
++        resources->setOpacity(opacity);
++        view->showFloatingMessage(i18n("Brush opacity: %1%", qRound(opacity * 100.0)), QIcon(), 750, KisFloatingMessage::Low);
++        break;
++    }
++    case FlowBrushGesture::Axis::None:
++        break;
++    }
++}
+diff --git a/libs/ui/input/KisTouchGestureAction.h b/libs/ui/input/KisTouchGestureAction.h
+index 14c99df..6282dac 100644
+--- a/libs/ui/input/KisTouchGestureAction.h
++++ b/libs/ui/input/KisTouchGestureAction.h
+@@ -8,6 +8,8 @@
+ #define __KISTOUCHGESTUREACTION_H_
+ 
+ #include "kis_abstract_input_action.h"
++#include "FlowBrushGesture.h"
++#include <QPointF>
+ 
+ class KisTouchGestureAction : public KisAbstractInputAction
+ {
+@@ -28,17 +30,22 @@ public:
+         KisToolMove,
+         KisToolTransform,
+         ToggleEraserPreset,
++        FlowAdjustBrush,
+     };
+ 
+     KisTouchGestureAction();
+ 
+     void begin(int shortcut, QEvent *event) override;
+     void end(QEvent *event) override;
++    void inputEvent(QEvent *event) override;
+ 
+     int priority() const override;
+ 
+ private:
+     int m_shortcut{-1};
++    FlowBrushGesture m_flowGesture;
++    QPointF m_flowOrigin;
++    bool m_flowActive = false;
+ };
+ 
+ #endif // __KISTOUCHGESTUREACTION_H_
+diff --git a/libs/ui/input/kis_input_profile_manager.cpp b/libs/ui/input/kis_input_profile_manager.cpp
+index a7edcbe..9f9e54c 100644
+--- a/libs/ui/input/kis_input_profile_manager.cpp
++++ b/libs/ui/input/kis_input_profile_manager.cpp
+@@ -332,6 +332,11 @@ void KisInputProfileManager::loadProfiles()
+     if (d->profiles.size() > 0) {
+         if (currentProfile.isEmpty() || !d->profiles.contains(currentProfile)) {
+             QString kritaDefault = QStringLiteral("Krita Default");
++#ifdef Q_OS_ANDROID
++            if (d->profiles.contains(QStringLiteral("Krita Flow"))) {
++                kritaDefault = QStringLiteral("Krita Flow");
++            }
++#endif
+             if (d->profiles.contains(kritaDefault)) {
+                 d->currentProfile = d->profiles.value(kritaDefault);
+             } else {
+diff --git a/libs/ui/kis_config.cc b/libs/ui/kis_config.cc
+index c545b58..f806f49 100644
+--- a/libs/ui/kis_config.cc
++++ b/libs/ui/kis_config.cc
+@@ -140,10 +140,15 @@ void KisConfig::logImportantSettings() const
+ 
+ KisConfig::TouchPainting KisConfig::touchPainting(bool defaultValue) const
+ {
++#ifdef Q_OS_ANDROID
++    constexpr TouchPainting defaultTouchPainting = TOUCH_PAINTING_DISABLED;
++#else
++    constexpr TouchPainting defaultTouchPainting = TOUCH_PAINTING_AUTO;
++#endif
+     if (defaultValue) {
+-        return TOUCH_PAINTING_AUTO;
++        return defaultTouchPainting;
+     } else {
+-        int value = m_cfg.readEntry("touchPainting", int(TOUCH_PAINTING_AUTO));
++        int value = m_cfg.readEntry("touchPainting", int(defaultTouchPainting));
+         return TouchPainting(value);
+     }
+ }
+@@ -2047,7 +2052,12 @@ void KisConfig::setToolbarSlider(int sliderNumber, const QString &slider)
+ 
+ int KisConfig::layerThumbnailSize(bool defaultValue) const
+ {
+-    return (defaultValue ? 20 : m_cfg.readEntry("layerThumbnailSize", 20));
++#ifdef Q_OS_ANDROID
++    constexpr int defaultThumbnail = 44;
++#else
++    constexpr int defaultThumbnail = 20;
++#endif
++    return (defaultValue ? defaultThumbnail : m_cfg.readEntry("layerThumbnailSize", defaultThumbnail));
+ }
+ 
+ void KisConfig::setLayerThumbnailSize(int size)
+diff --git a/libs/ui/kis_node_view_color_scheme.cpp b/libs/ui/kis_node_view_color_scheme.cpp
+index 58a7218..8602a55 100644
+--- a/libs/ui/kis_node_view_color_scheme.cpp
++++ b/libs/ui/kis_node_view_color_scheme.cpp
+@@ -66,12 +66,20 @@ QColor KisNodeViewColorScheme::gridColor(const QStyleOptionViewItem &option, QTr
+ 
+ int KisNodeViewColorScheme::visibilitySize() const
+ {
++#ifdef Q_OS_ANDROID
++    return 28;
++#else
+     return 16;
++#endif
+ }
+ 
+ int KisNodeViewColorScheme::visibilityMargin() const
+ {
++#ifdef Q_OS_ANDROID
++    return 6;
++#else
+     return 2;
++#endif
+ }
+ 
+ 
+diff --git a/packaging/android/apk/AndroidManifest.xml b/packaging/android/apk/AndroidManifest.xml
+index 553aff4..acac117 100644
+--- a/packaging/android/apk/AndroidManifest.xml
++++ b/packaging/android/apk/AndroidManifest.xml
+@@ -5,14 +5,14 @@
+ 
+     <application android:hardwareAccelerated="true"
+                  android:name="org.qtproject.qt5.android.bindings.QtApplication"
+-                 android:label="Krita"
++                 android:label="Krita Flow"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:hasFragileUserData="true" >
+ 
+         <activity android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
+                   android:name="org.krita.android.MainActivity"
+-                  android:label="Krita"
++                  android:label="Krita Flow"
+                   android:screenOrientation="unspecified"
+                   android:resizeableActivity="true"
+                   android:theme="@style/DefaultTheme"
+@@ -139,7 +139,7 @@
+ 
+         <activity android:name="org.qtproject.qt5.android.bindings.QtActivity" />
+ 
+-        <service android:name=".android.DocumentSaverService"
++        <service android:name="org.krita.android.DocumentSaverService"
+             android:foregroundServiceType="shortService"
+             android:exported="false">
+         </service>
+diff --git a/packaging/android/apk/build.gradle b/packaging/android/apk/build.gradle
+index 56ed9ac..acb8f5f 100644
+--- a/packaging/android/apk/build.gradle
++++ b/packaging/android/apk/build.gradle
+@@ -210,6 +210,7 @@ android {
+     def versionRelease  = project.ext.props['apkVersionTransitional'].toInteger()
+ 
+     defaultConfig {
++        applicationId "io.github.oanderso.kritaflow"
+         compileSdk androidCompileSdkVersion.toInteger()
+ 
+         // even though buildToolsVersion is deprecated,
+@@ -221,7 +222,8 @@ android {
+ 
+         targetSdkVersion 36
+         minSdkVersion 24
+-        versionCode project.ext.constant * 1000000 + versionMajor * 10000 + versionMinor * 100 + versionRelease
++        def flowBuildNumber = System.getenv('FLOW_BUILD_NUMBER')
++        versionCode flowBuildNumber ? 6000000 + flowBuildNumber.toInteger() : project.ext.constant * 1000000 + versionMajor * 10000 + versionMinor * 100 + versionRelease
+         versionName project.ext.props['versionString']
+         def unstableSuffix = System.getenv('KRITA_UNSTABLE_PACKAGE_SUFFIX')
+         archivesBaseName = System.getenv('KRITA_BUILD_APPBUNDLE') ? "krita-$versionName$unstableSuffix" : "krita-$abi-$versionName$unstableSuffix"
+diff --git a/packaging/android/apk/flavors/debug/AndroidManifest.xml b/packaging/android/apk/flavors/debug/AndroidManifest.xml
+index 30cc95d..c998f57 100644
+--- a/packaging/android/apk/flavors/debug/AndroidManifest.xml
++++ b/packaging/android/apk/flavors/debug/AndroidManifest.xml
+@@ -7,7 +7,7 @@
+         <activity
+             android:name="org.krita.android.MainActivity"
+             tools:replace="android:label"
+-            android:label="Krita Debug" />
++            android:label="Krita Flow Preview" />
+     </application>
+ 
+ </manifest>
+diff --git a/packaging/android/apk/flavors/next/AndroidManifest.xml b/packaging/android/apk/flavors/next/AndroidManifest.xml
+index 3e6087e..2665354 100644
+--- a/packaging/android/apk/flavors/next/AndroidManifest.xml
++++ b/packaging/android/apk/flavors/next/AndroidManifest.xml
+@@ -7,7 +7,7 @@
+         <activity
+             android:name="org.krita.android.MainActivity"
+             tools:replace="android:label"
+-            android:label="Krita Next" />
++            android:label="Krita Flow Next" />
+ 
+     </application>
+ </manifest>
+diff --git a/packaging/android/apk/src/org/krita/android/JNIWrappers.java b/packaging/android/apk/src/org/krita/android/JNIWrappers.java
+index 2c41c47..3b877d1 100644
+--- a/packaging/android/apk/src/org/krita/android/JNIWrappers.java
++++ b/packaging/android/apk/src/org/krita/android/JNIWrappers.java
+@@ -9,6 +9,7 @@ package org.krita.android;
+ 
+ class JNIWrappers {
+     public static native void saveState();
++    public static native void toggleFlowEraser();
+     public static native boolean hasMainWindowLoaded();
+     public static native void donationStateUpdated(int state, long ownedProductFlags);
+     public static native void openFileFromIntent(String uri);
+diff --git a/packaging/android/apk/src/org/krita/android/MainActivity.java b/packaging/android/apk/src/org/krita/android/MainActivity.java
+index 093be86..7e5e5bf 100644
+--- a/packaging/android/apk/src/org/krita/android/MainActivity.java
++++ b/packaging/android/apk/src/org/krita/android/MainActivity.java
+@@ -182,6 +182,25 @@ public class MainActivity extends QtActivity {
+         return super.onKeyUp(keyCode, event);
+     }
+ 
++    @Override
++    public boolean dispatchGenericMotionEvent(MotionEvent event) {
++        // Some Android pens report their barrel buttons as generic pointer
++        // events while hovering. Leave contact strokes and mouse buttons to Qt.
++        if (haveLibsLoaded && event.isFromSource(InputDevice.SOURCE_STYLUS)
++                && event.getPointerCount() > 0 && event.getPressure(0) == 0.0f
++                && (event.getActionButton() == MotionEvent.BUTTON_STYLUS_PRIMARY
++                    || event.getActionButton() == MotionEvent.BUTTON_STYLUS_SECONDARY)) {
++            final int action = event.getActionMasked();
++            if (action == MotionEvent.ACTION_BUTTON_PRESS) {
++                Log.i(TAG, "Flow stylus barrel button pressed: " + event.getActionButton());
++                JNIWrappers.toggleFlowEraser();
++                return true;
++            }
++            if (action == MotionEvent.ACTION_BUTTON_RELEASE) return true;
++        }
++        return super.dispatchGenericMotionEvent(event);
++    }
++
+     @Override
+     public boolean onGenericMotionEvent(MotionEvent event) {
+         // We manually pass these events to the QPA Android because,
+diff --git a/plugins/dockers/layerdocker/LayerBox.cpp b/plugins/dockers/layerdocker/LayerBox.cpp
+index 0d4c566..245d25a 100644
+--- a/plugins/dockers/layerdocker/LayerBox.cpp
++++ b/plugins/dockers/layerdocker/LayerBox.cpp
+@@ -200,6 +200,14 @@ LayerBox::LayerBox()
+     m_wdgLayerBox->bnProperties->setIconSize(QSize(22, 22));
+     m_wdgLayerBox->bnDuplicate->setIconSize(QSize(22, 22));
+ 
++#ifdef Q_OS_ANDROID
++    for (auto *button : QList<QToolButton *>{m_wdgLayerBox->bnAdd, m_wdgLayerBox->bnDelete,
++                         m_wdgLayerBox->bnRaise, m_wdgLayerBox->bnLower,
++                         m_wdgLayerBox->bnProperties, m_wdgLayerBox->bnDuplicate}) {
++        button->setMinimumSize(40, 40);
++        button->setIconSize(QSize(26, 26));
++    }
++#endif
+     m_wdgLayerBox->bnLower->setEnabled(false);
+     m_wdgLayerBox->bnRaise->setEnabled(false);
+ 
