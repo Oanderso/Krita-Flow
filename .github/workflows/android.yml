@@ -66,8 +66,14 @@ jobs:
             -e FLOW_KEYSTORE_BASE64 -e FLOW_KEYSTORE_PASSWORD -e FLOW_KEY_ALIAS -e FLOW_KEY_PASSWORD \
             -w /src invent-registry.kde.org/sysadmin/ci-images/krita-android-sdk36-2204:latest \
             bash /src/flow/build-android.sh
+      - name: Restore runner ownership of the Docker cache
+        if: always() && steps.flow-cache.outcome == 'success'
+        run: |
+          if [[ -d "$RUNNER_TEMP/flow-cache" ]]; then
+            sudo chown -hR "$(id -u):$(id -g)" "$RUNNER_TEMP/flow-cache"
+          fi
       - name: Save Android compiler and dependency cache
-        if: always() && steps.flow-cache.outputs.cache-hit != 'true'
+        if: always() && steps.flow-cache.outcome == 'success' && steps.flow-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/flow-cache

@@ -69,7 +69,7 @@ The in-container locations matter:
 | `/out/build-apk.log` | Android packaging log |
 | `/out/Krita-Flow-arm64-v8a.apk` | Final preview APK |
 
-The upstream `androiddeployqt` tooling expects dependency installation and compilation outside the source tree. Preserve that separation. The native build is CPU-, memory-, disk- and network-intensive and can take a substantial time on GitHub-hosted runners. The repository workflow currently uses ephemeral container build/cache paths, so it should not be assumed that a later build will reuse compiled objects.
+The upstream `androiddeployqt` tooling expects dependency installation and compilation outside the source tree. Preserve that separation. The native build is CPU-, memory-, disk- and network-intensive and can take a substantial time on GitHub-hosted runners. Build directories are ephemeral. Check the cache upload log and the next run's cache hit statistics before estimating speedups.
 
 ### 2.1 First build incident
 
@@ -82,6 +82,8 @@ That retry reached 40% of native compilation and then correctly rejected `#inclu
 The next run completed native compilation and reached installation, then found five missing upstream `.directory` template metadata files. The initial source materialization omitted these hidden files even though their CMake install rules remained. Flow restores the exact files from pinned upstream commit `1706bc8e0469b330017001fe9ddf89ddbfe15950` under the animation, comics, design, DSLR and texture template directories.
 
 The workflow now persists `/tmp/flow-cache` through GitHub Actions, including KDE dependency archives and a ccache limited to 3 GiB. Cache saving runs even after a later build-stage failure, so subsequent retries can reuse completed compilation. Cache keys are source-specific with a shared ARM64/toolchain restore prefix; major toolchain changes must increment the `v1` cache generation.
+
+[Run 4](https://github.com/Oanderso/Krita-Flow/actions/runs/49634197225) completed native installation. Gradle compiled 14 duplicate Java classes because an empty Qt bundle path added the entire /src checkout alongside the deployed sources. packaging/android/apk/build.gradle now selects one Qt Java root for Java, AIDL and resources. Keep the APK and bundle paths mutually exclusive. Docker also wrote private dependency archives as root, so the Android workflow returns cache ownership to the runner before archiving, including after failed builds.
 
 ### 2.2 Local Linux build with Docker
 

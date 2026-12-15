@@ -160,12 +160,15 @@ android {
         }
     }
 
+    // An empty Qt prefix would add /src (the entire CI checkout) to javac.
+    def qtJavaRoot = qtResPath ?: qt5AndroidDir
+    if (!qtJavaRoot) throw new GradleException("Missing Qt Android Java directory")
     sourceSets {
         main {
             manifest.srcFile 'AndroidManifest.xml'
-            java.srcDirs = [qt5AndroidDir + '/src', qtResPath + '/src', 'src', 'java']
-            aidl.srcDirs = [qt5AndroidDir + '/src', qtResPath + '/src', 'src', 'aidl']
-            res.srcDirs = [qt5AndroidDir + '/res',  qtResPath + '/res', 'res']
+            java.srcDirs = [qtJavaRoot + '/src', 'src', 'java']
+            aidl.srcDirs = [qtJavaRoot + '/src', 'src', 'aidl']
+            res.srcDirs = [qtJavaRoot + '/res', 'res']
             resources.srcDirs = ['src']
             renderscript.srcDirs = ['src']
             assets.srcDirs = ['assets']
