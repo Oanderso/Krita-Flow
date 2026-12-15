@@ -1,0 +1,15 @@
+name: Import Krita upstream
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['flow/patches/0001-tablet-input.patch']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Import source and apply Flow changes
+        run: bash flow/import-upstream.sh
