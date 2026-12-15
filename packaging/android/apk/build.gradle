@@ -210,6 +210,7 @@ android {
     def versionRelease  = project.ext.props['apkVersionTransitional'].toInteger()
 
     defaultConfig {
+        applicationId "io.github.oanderso.kritaflow"
         compileSdk androidCompileSdkVersion.toInteger()
 
         // even though buildToolsVersion is deprecated,
@@ -221,7 +222,8 @@ android {
 
         targetSdkVersion 36
         minSdkVersion 24
-        versionCode project.ext.constant * 1000000 + versionMajor * 10000 + versionMinor * 100 + versionRelease
+        def flowBuildNumber = System.getenv('FLOW_BUILD_NUMBER')
+        versionCode flowBuildNumber ? 6000000 + flowBuildNumber.toInteger() : project.ext.constant * 1000000 + versionMajor * 10000 + versionMinor * 100 + versionRelease
         versionName project.ext.props['versionString']
         def unstableSuffix = System.getenv('KRITA_UNSTABLE_PACKAGE_SUFFIX')
         archivesBaseName = System.getenv('KRITA_BUILD_APPBUNDLE') ? "krita-$versionName$unstableSuffix" : "krita-$abi-$versionName$unstableSuffix"

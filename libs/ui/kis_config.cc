@@ -140,10 +140,15 @@ void KisConfig::logImportantSettings() const
 
 KisConfig::TouchPainting KisConfig::touchPainting(bool defaultValue) const
 {
+#ifdef Q_OS_ANDROID
+    constexpr TouchPainting defaultTouchPainting = TOUCH_PAINTING_DISABLED;
+#else
+    constexpr TouchPainting defaultTouchPainting = TOUCH_PAINTING_AUTO;
+#endif
     if (defaultValue) {
-        return TOUCH_PAINTING_AUTO;
+        return defaultTouchPainting;
     } else {
-        int value = m_cfg.readEntry("touchPainting", int(TOUCH_PAINTING_AUTO));
+        int value = m_cfg.readEntry("touchPainting", int(defaultTouchPainting));
         return TouchPainting(value);
     }
 }
@@ -2047,7 +2052,12 @@ void KisConfig::setToolbarSlider(int sliderNumber, const QString &slider)
 
 int KisConfig::layerThumbnailSize(bool defaultValue) const
 {
-    return (defaultValue ? 20 : m_cfg.readEntry("layerThumbnailSize", 20));
+#ifdef Q_OS_ANDROID
+    constexpr int defaultThumbnail = 44;
+#else
+    constexpr int defaultThumbnail = 20;
+#endif
+    return (defaultValue ? defaultThumbnail : m_cfg.readEntry("layerThumbnailSize", defaultThumbnail));
 }
 
 void KisConfig::setLayerThumbnailSize(int size)

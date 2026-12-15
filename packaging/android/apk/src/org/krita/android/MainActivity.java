@@ -183,6 +183,25 @@ public class MainActivity extends QtActivity {
     }
 
     @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        // Some Android pens report their barrel buttons as generic pointer
+        // events while hovering. Leave contact strokes and mouse buttons to Qt.
+        if (haveLibsLoaded && event.isFromSource(InputDevice.SOURCE_STYLUS)
+                && event.getPointerCount() > 0 && event.getPressure(0) == 0.0f
+                && (event.getActionButton() == MotionEvent.BUTTON_STYLUS_PRIMARY
+                    || event.getActionButton() == MotionEvent.BUTTON_STYLUS_SECONDARY)) {
+            final int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_BUTTON_PRESS) {
+                Log.i(TAG, "Flow stylus barrel button pressed: " + event.getActionButton());
+                JNIWrappers.toggleFlowEraser();
+                return true;
+            }
+            if (action == MotionEvent.ACTION_BUTTON_RELEASE) return true;
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
     public boolean onGenericMotionEvent(MotionEvent event) {
         // We manually pass these events to the QPA Android because,
         // android doesn't send events of type other than SOURCE_CLASS_POINTER

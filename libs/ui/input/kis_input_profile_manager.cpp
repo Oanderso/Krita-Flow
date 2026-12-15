@@ -332,6 +332,11 @@ void KisInputProfileManager::loadProfiles()
     if (d->profiles.size() > 0) {
         if (currentProfile.isEmpty() || !d->profiles.contains(currentProfile)) {
             QString kritaDefault = QStringLiteral("Krita Default");
+#ifdef Q_OS_ANDROID
+            if (d->profiles.contains(QStringLiteral("Krita Flow"))) {
+                kritaDefault = QStringLiteral("Krita Flow");
+            }
+#endif
             if (d->profiles.contains(kritaDefault)) {
                 d->currentProfile = d->profiles.value(kritaDefault);
             } else {

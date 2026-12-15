@@ -8,6 +8,13 @@
 #include <KisMainWindow.h>
 #include <KisPart.h>
 #include <QAction>
+#include <QIcon>
+#include <QTouchEvent>
+#include <kis_canvas2.h>
+#include <kis_canvas_resource_provider.h>
+#include <kis_image_config.h>
+#include <kis_input_manager.h>
+#include <KisViewManager.h>
 #include <kactioncollection.h>
 #include <kis_debug.h>
 
@@ -33,17 +40,37 @@ KisTouchGestureAction::KisTouchGestureAction()
     shortcuts.insert(i18n("Freehand Selection Tool"), KisToolSelectContiguous);
     shortcuts.insert(i18n("Activate Move Tool"), KisToolMove);
     shortcuts.insert(i18n("Activate Transform Tool"), KisToolTransform);
+    shortcuts.insert(i18n("Adjust brush size horizontally or opacity vertically"), FlowAdjustBrush);
     setShortcutIndexes(shortcuts);
 }
 
 void KisTouchGestureAction::begin(int shortcut, QEvent *event)
 {
-    Q_UNUSED(event)
     m_shortcut = shortcut;
+    m_flowActive = false;
+    if (shortcut != FlowAdjustBrush) return;
+
+    auto *touch = dynamic_cast<QTouchEvent *>(event);
+    auto *manager = inputManager();
+    auto *view = manager && manager->canvas() ? manager->canvas()->viewManager() : nullptr;
+    if (!touch || !view || touch->touchPoints().size() != 3 ||
+        (touch->touchPointStates() & Qt::TouchPointReleased)) return;
+
+    auto *resources = view->canvasResourceProvider();
+    if (!resources) return;
+    m_flowOrigin = QPointF();
+    for (const auto &point : touch->touchPoints()) m_flowOrigin += point.pos();
+    m_flowOrigin /= 3.0;
+    m_flowGesture.begin(resources->size(), resources->opacity(), KisImageConfig(true).maxBrushSize());
+    m_flowActive = true;
 }
 
 void KisTouchGestureAction::end(QEvent *event)
 {
+    if (m_shortcut == FlowAdjustBrush) {
+        m_flowActive = false;
+        return;
+    }
     Q_UNUSED(event)
 
     QString actionName;
@@ -90,6 +117,8 @@ void KisTouchGestureAction::end(QEvent *event)
     case KisToolTransform:
         actionName = QStringLiteral("KisToolTransform");
         break;
+    case FlowAdjustBrush:
+        break;
     case ToggleEraserPreset:
         actionName = QStringLiteral("eraser_preset_action");
         break;
@@ -98,7 +127,9 @@ void KisTouchGestureAction::end(QEvent *event)
     if (actionName.isEmpty()) {
         qWarning("KisTouchGestureAction: Unhandled shortcut %d", m_shortcut);
     } else {
-        KisKActionCollection *actionCollection = KisPart::instance()->currentMainwindow()->actionCollection();
+        auto *window = KisPart::instance()->currentMainwindow();
+        if (!window) return;
+        KisKActionCollection *actionCollection = window->actionCollection();
         QAction *action = actionCollection->action(actionName);
         if (action) {
             action->trigger();
@@ -113,4 +144,36 @@ void KisTouchGestureAction::end(QEvent *event)
 int KisTouchGestureAction::priority() const
 {
     return 6;
+}
+
+void KisTouchGestureAction::inputEvent(QEvent *event)
+{
+    if (!m_flowActive || m_shortcut != FlowAdjustBrush) return;
+    auto *touch = dynamic_cast<QTouchEvent *>(event);
+    if (!touch || touch->type() != QEvent::TouchUpdate || touch->touchPoints().size() != 3 ||
+        (touch->touchPointStates() & (Qt::TouchPointPressed | Qt::TouchPointReleased))) return;
+    auto *manager = inputManager();
+    auto *view = manager && manager->canvas() ? manager->canvas()->viewManager() : nullptr;
+    if (!view || !view->canvasResourceProvider()) return;
+
+    QPointF centroid;
+    for (const auto &point : touch->touchPoints()) centroid += point.pos();
+    const QPointF delta = centroid / 3.0 - m_flowOrigin;
+    auto *resources = view->canvasResourceProvider();
+    switch (m_flowGesture.update(delta.x(), delta.y())) {
+    case FlowBrushGesture::Axis::Size: {
+        const qreal size = m_flowGesture.size(delta.x());
+        resources->setSize(size);
+        view->showFloatingMessage(i18n("Brush size: %1 px", QString::number(size, 'f', 1)), QIcon(), 750, KisFloatingMessage::Low);
+        break;
+    }
+    case FlowBrushGesture::Axis::Opacity: {
+        const qreal opacity = m_flowGesture.opacity(delta.y());
+        resources->setOpacity(opacity);
+        view->showFloatingMessage(i18n("Brush opacity: %1%", qRound(opacity * 100.0)), QIcon(), 750, KisFloatingMessage::Low);
+        break;
+    }
+    case FlowBrushGesture::Axis::None:
+        break;
+    }
 }

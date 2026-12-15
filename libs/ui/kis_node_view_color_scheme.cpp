@@ -66,12 +66,20 @@ QColor KisNodeViewColorScheme::gridColor(const QStyleOptionViewItem &option, QTr
 
 int KisNodeViewColorScheme::visibilitySize() const
 {
+#ifdef Q_OS_ANDROID
+    return 28;
+#else
     return 16;
+#endif
 }
 
 int KisNodeViewColorScheme::visibilityMargin() const
 {
+#ifdef Q_OS_ANDROID
+    return 6;
+#else
     return 2;
+#endif
 }
 
 

@@ -37,6 +37,8 @@
 
 #include <KisApplication.h>
 #include <KisMainWindow.h>
+#include <QAction>
+#include <kactioncollection.h>
 #include <KisSupportedArchitectures.h>
 #include <KisUsageLogger.h>
 #include <KoConfig.h>
@@ -159,6 +161,20 @@ void resetRotation()
 #endif
 
 #ifdef Q_OS_ANDROID
+extern "C" JNIEXPORT void JNICALL
+Java_org_krita_android_JNIWrappers_toggleFlowEraser(JNIEnv *, jclass)
+{
+    auto *app = QCoreApplication::instance();
+    if (!app) return;
+    QMetaObject::invokeMethod(app, [] {
+        if (!KisPart::exists() || QApplication::activeModalWidget()) return;
+        auto *window = KisPart::instance()->currentMainwindow();
+        if (!window) return;
+        auto *action = window->actionCollection()->action(QStringLiteral("erase_action"));
+        if (action && action->isEnabled()) action->trigger();
+    }, Qt::QueuedConnection);
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_org_krita_android_JNIWrappers_saveState(JNIEnv* /*env*/,
                                              jobject /*obj*/,

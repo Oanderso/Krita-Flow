@@ -200,6 +200,14 @@ LayerBox::LayerBox()
     m_wdgLayerBox->bnProperties->setIconSize(QSize(22, 22));
     m_wdgLayerBox->bnDuplicate->setIconSize(QSize(22, 22));
 
+#ifdef Q_OS_ANDROID
+    for (auto *button : QList<QToolButton *>{m_wdgLayerBox->bnAdd, m_wdgLayerBox->bnDelete,
+                         m_wdgLayerBox->bnRaise, m_wdgLayerBox->bnLower,
+                         m_wdgLayerBox->bnProperties, m_wdgLayerBox->bnDuplicate}) {
+        button->setMinimumSize(40, 40);
+        button->setIconSize(QSize(26, 26));
+    }
+#endif
     m_wdgLayerBox->bnLower->setEnabled(false);
     m_wdgLayerBox->bnRaise->setEnabled(false);
 

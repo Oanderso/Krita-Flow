@@ -9,6 +9,7 @@ package org.krita.android;
 
 class JNIWrappers {
     public static native void saveState();
+    public static native void toggleFlowEraser();
     public static native boolean hasMainWindowLoaded();
     public static native void donationStateUpdated(int state, long ownedProductFlags);
     public static native void openFileFromIntent(String uri);

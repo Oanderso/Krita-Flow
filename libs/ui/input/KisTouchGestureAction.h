@@ -8,6 +8,8 @@
 #define __KISTOUCHGESTUREACTION_H_
 
 #include "kis_abstract_input_action.h"
+#include "FlowBrushGesture.h"
+#include <QPointF>
 
 class KisTouchGestureAction : public KisAbstractInputAction
 {
@@ -28,17 +30,22 @@ public:
         KisToolMove,
         KisToolTransform,
         ToggleEraserPreset,
+        FlowAdjustBrush,
     };
 
     KisTouchGestureAction();
 
     void begin(int shortcut, QEvent *event) override;
     void end(QEvent *event) override;
+    void inputEvent(QEvent *event) override;
 
     int priority() const override;
 
 private:
     int m_shortcut{-1};
+    FlowBrushGesture m_flowGesture;
+    QPointF m_flowOrigin;
+    bool m_flowActive = false;
 };
 
 #endif // __KISTOUCHGESTUREACTION_H_
