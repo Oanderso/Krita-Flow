@@ -79,6 +79,10 @@ The workflow now uses `docker run --user 0:0 -e HOME=/root` to run inside the ep
 
 That retry reached 40% of native compilation and then correctly rejected `#include <kis_input_manager.h>` in `KisTouchGestureAction.cpp`: the header is private to the same source directory and is not exported through an angle-bracket include path. Flow now uses the local quoted include `"kis_input_manager.h"`. This is a build-visibility correction only; it does not change input behavior.
 
+The next run completed native compilation and reached installation, then found five missing upstream `.directory` template metadata files. The initial source materialization omitted these hidden files even though their CMake install rules remained. Flow restores the exact files from pinned upstream commit `1706bc8e0469b330017001fe9ddf89ddbfe15950` under the animation, comics, design, DSLR and texture template directories.
+
+The workflow now persists `/tmp/flow-cache` through GitHub Actions, including KDE dependency archives and a ccache limited to 3 GiB. Cache saving runs even after a later build-stage failure, so subsequent retries can reuse completed compilation. Cache keys are source-specific with a shared ARM64/toolchain restore prefix; major toolchain changes must increment the `v1` cache generation.
+
 ### 2.2 Local Linux build with Docker
 
 From a complete fork checkout, with Docker installed, an equivalent unsigned-secret/debug-signing preview build can be attempted using the same upstream builder:

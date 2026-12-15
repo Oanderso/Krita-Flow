@@ -41,6 +41,14 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h
+      - name: Restore Android compiler and dependency cache
+        id: flow-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/flow-cache
+          key: krita-flow-android-arm64-v1-${{ inputs.source_ref || github.sha }}
+          restore-keys: |
+            krita-flow-android-arm64-v1-
       - name: Build APK with KDE Android toolchain
         env:
           FLOW_BUILD_NUMBER: ${{ github.run_number }}
@@ -49,14 +57,21 @@ jobs:
           FLOW_KEY_ALIAS: ${{ secrets.FLOW_KEY_ALIAS }}
           FLOW_KEY_PASSWORD: ${{ secrets.FLOW_KEY_PASSWORD }}
         run: |
-          mkdir -p "$RUNNER_TEMP/flow-output"
+          mkdir -p "$RUNNER_TEMP/flow-output" "$RUNNER_TEMP/flow-cache"
           # KDE builder image declares USER user, which is absent in the image.
           docker run --rm --user 0:0 -e HOME=/root \
-            -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/flow-output:/out" \
+            -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/flow-output:/out" -v "$RUNNER_TEMP/flow-cache:/tmp/flow-cache" \
             -e KDECI_ANDROID_ABI=arm64-v8a -e FLOW_BUILD_NUMBER \
+            -e CCACHE_MAXSIZE=3G \
             -e FLOW_KEYSTORE_BASE64 -e FLOW_KEYSTORE_PASSWORD -e FLOW_KEY_ALIAS -e FLOW_KEY_PASSWORD \
             -w /src invent-registry.kde.org/sysadmin/ci-images/krita-android-sdk36-2204:latest \
             bash /src/flow/build-android.sh
+      - name: Save Android compiler and dependency cache
+        if: always() && steps.flow-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/flow-cache
+          key: ${{ steps.flow-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
