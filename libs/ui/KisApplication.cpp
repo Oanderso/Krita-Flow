@@ -21,6 +21,7 @@
 
 #ifdef Q_OS_ANDROID
 #include "KisAndroidDonations.h"
+#include <QAndroidJniObject>
 #endif
 
 #include <QStandardPaths>
@@ -660,6 +661,10 @@ bool KisApplication::start(const KisApplicationArguments &args)
     setSplashScreenLoadingText(QString()); // done loading, so clear out label
 #ifdef Q_OS_ANDROID
     KisAndroidDonations::setLoaded(true);
+    QAndroidJniObject::callStaticMethod<void>("org/krita/android/FlowStylusSupport",
+                                              "setHapticStrength",
+                                              "(I)V",
+                                              jint(cfg.flowStylusHapticStrength()));
 #endif
     processEvents();
 

@@ -53,6 +53,7 @@ public class MainActivity extends QtActivity {
     @SuppressLint("MissingSuperCall")
     public void onCreate(Bundle savedInstanceState) {
         super.QT_ANDROID_DEFAULT_THEME = "DefaultTheme";
+        FlowStylusSupport.initialize(this);
 
         // we have to do this before loading main()
         Intent i = getIntent();
@@ -185,20 +186,35 @@ public class MainActivity extends QtActivity {
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
         // Some Android pens report their barrel buttons as generic pointer
-        // events while hovering. Leave contact strokes and mouse buttons to Qt.
-        if (haveLibsLoaded && event.isFromSource(InputDevice.SOURCE_STYLUS)
-                && event.getPointerCount() > 0 && event.getPressure(0) == 0.0f
+        // events. Leave ordinary contact strokes and mouse buttons to Qt.
+        if (haveLibsLoaded && FlowStylusSupport.isStylusEvent(event)
                 && (event.getActionButton() == MotionEvent.BUTTON_STYLUS_PRIMARY
                     || event.getActionButton() == MotionEvent.BUTTON_STYLUS_SECONDARY)) {
             final int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_BUTTON_PRESS) {
                 Log.i(TAG, "Flow stylus barrel button pressed: " + event.getActionButton());
-                JNIWrappers.toggleFlowEraser();
+                FlowStylusSupport.handleEraserButton(event.getDevice());
                 return true;
             }
             if (action == MotionEvent.ACTION_BUTTON_RELEASE) return true;
         }
         return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        // OPPO/OnePlus pens can expose the barrel button as F21 instead of a
+        // MotionEvent button. Consume both edges so Qt cannot also translate
+        // the same press to a middle click.
+        if (haveLibsLoaded && event.getKeyCode() == KeyEvent.KEYCODE_F21
+                && FlowStylusSupport.isStylusDevice(event.getDevice())) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                Log.i(TAG, "Flow stylus F21 button pressed");
+                FlowStylusSupport.handleEraserButton(event.getDevice());
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override

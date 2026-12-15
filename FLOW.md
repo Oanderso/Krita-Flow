@@ -17,7 +17,7 @@ An independent Android-focused fork of KDE Krita. The first milestone is based o
 - Finger painting defaults to off on Android. It can be enabled in Krita's general touch settings for penless devices.
 - The right-side Flow Quick Tools toolbar includes one-tap access to the native color selector, layers and brush preset dockers, common tools, eraser, undo and redo. It can be hidden in the toolbar menu. Existing desktop UI remains available.
 - Larger default layer thumbnails, visibility toggles and layer controls on Android.
-- Generic Android stylus barrel-button press while hovering toggles Krita's eraser mode and writes an informational log entry. This depends on the device exposing ACTION_BUTTON_PRESS with a stylus button. Touch contact and mouse events remain routed to Qt.
+- Android stylus barrel-button presses toggle Krita's eraser mode through either native stylus button events or the F21 key path used by some OPPO/OnePlus pens. Input-device haptic feedback is adjustable from 0–100% in Tablet Settings and never falls back to vibrating the tablet body.
 
 The toolbar is a first pass using the existing dockers. A floating color panel, reworked layer panel with swipe actions, persistent independent eraser preset, configurable gesture sensitivity and full tablet-centric workspace are still planned. Device-specific timing and pen events need real hardware testing.
 

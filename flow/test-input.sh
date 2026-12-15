@@ -17,3 +17,29 @@ assert '{4;4;[];0;0;b}' in p['Alternate Invocation'].values()
 assert '{0;4;[];0;0;7}' in p['Zoom and Rotate Canvas'].values()
 print('Brush gesture calculations and input profile bindings passed')
 PY
+
+python3 - <<'PY'
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+manifest = Path('packaging/android/apk/AndroidManifest.xml').read_text()
+activity = Path('packaging/android/apk/src/org/krita/android/MainActivity.java').read_text()
+stylus = Path('packaging/android/apk/src/org/krita/android/FlowStylusSupport.java').read_text()
+config_h = Path('libs/ui/kis_config.h').read_text()
+config_cc = Path('libs/ui/kis_config.cc').read_text()
+preferences = Path('libs/ui/dialogs/kis_dlg_preferences.cc').read_text()
+
+ET.parse('packaging/android/apk/AndroidManifest.xml')
+ET.parse('libs/ui/forms/wdgtabletsettings.ui')
+assert 'android.permission.VIBRATE' in manifest
+assert 'KeyEvent.KEYCODE_F21' in activity
+assert 'FlowStylusSupport.handleEraserButton' in activity
+assert 'BUTTON_DEBOUNCE_MS' in stylus
+assert 'device.getVibratorManager()' in stylus
+assert 'device.getVibrator()' in stylus
+assert 'system vibrator' in stylus and 'getSystemService' not in stylus
+assert 'JNIWrappers.toggleFlowEraser()' in stylus
+assert 'flowStylusHapticStrength' in config_h and 'qBound(0, value, 100)' in config_cc
+assert 'intFlowStylusHapticStrength' in preferences
+print('Stylus eraser and input-device haptic source checks passed')
+PY

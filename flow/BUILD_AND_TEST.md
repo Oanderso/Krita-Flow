@@ -155,7 +155,7 @@ bash flow/test-input.sh
 git diff --check
 ```
 
-The first command compiles `flow/test-brush-gesture.cpp` in C++17 with `-Wall -Wextra -Werror`, directly including the production helper `libs/ui/input/FlowBrushGesture.h`. It runs assertions for initial dead zone, ambiguous diagonal motion, dominant-axis selection, axis lock, logarithmic size response, minimum/maximum clamping, reset to a new gesture, opacity direction and clamping. It then parses the installed profile with Python and checks its name, version and key bindings for undo, redo, three-finger drag, long-touch sampling and combined navigation.
+The first command compiles `flow/test-brush-gesture.cpp` in C++17 with `-Wall -Wextra -Werror`, directly including the production helper `libs/ui/input/FlowBrushGesture.h`. It runs assertions for initial dead zone, ambiguous diagonal motion, dominant-axis selection, axis lock, logarithmic size response, minimum/maximum clamping, reset to a new gesture, opacity direction and clamping. It then parses the installed profile with Python and checks its name, version and key bindings for undo, redo, three-finger drag, long-touch sampling and combined navigation. Finally, it parses the Android manifest and tablet-settings UI and checks the stylus implementation boundaries: vibration permission, F21 routing, native eraser call, input-device vibrator use, debounce and bounded persistent strength.
 
 This intentionally fast test does not require the Android SDK or Qt development environment. It is not an end-to-end Qt test. It does not verify action registration, matcher event sequencing, Android hardware signals, layer layout, pressure, autosave or release signing. Add focused assertions when changing gesture logic and profile serialization. If modifying native matcher behavior, investigate existing upstream tests under `libs/ui/tests/` and input-related test directories. Add event-level or document-model tests where applicable.
 
@@ -194,6 +194,9 @@ Use a disposable test artwork. Keep existing user artwork and settings out of de
 | Feedback | Adjust brush size and opacity quickly | Actual resource value and feedback agree; no persistent obscuring message |
 | Eyedropper | One-finger hold over different merged colors, move finger, release | Samples existing foreground resource with no painted mark |
 | Stylus barrel | Hover and press/release once, repeat; observe logs | Exactly one eraser toggle per supported press and no drawing tool disruption |
+| OPPO/OnePlus key path | Press the pen button while hovering and during a stroke; inspect `krita.MainActivity` / `krita.FlowStylus` logs | F21 from the pen toggles once; repeats and any duplicate MotionEvent do not toggle again |
+| Stylus haptics | On an OPPO Find N5, test 0%, 25%, 50% and 100% in Tablet Settings | 0% is silent; increasing values produce increasing pen feedback where firmware exposes a pen vibrator; tablet body never substitutes |
+| Unsupported haptics | Repeat with S Pen or another pen that exposes no input-device vibrator | Eraser still toggles exactly once and there is no tablet-body vibration or crash |
 | Unsupported pen paths | Contact-time button events, external mouse, alternate stylus | No swallowed normal stroke, mouse or duplicate toggle; unsupported paths recorded |
 | Toolbar | Open/close Layers, Color and Brushes; trigger tool and undo/redo actions | Controls reflect native state, usable with pen and finger |
 | Layer visibility | Tap visibility on paint, group and mask layers; use smaller/larger thumbnails | Correct layer selected/changed; hit area remains aligned with icon |

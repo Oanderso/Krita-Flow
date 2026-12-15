@@ -203,6 +203,19 @@
     </widget>
    </item>
    <item>
+    <widget class="KisSliderSpinBox" name="intFlowStylusHapticStrength" native="true">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="MinimumExpanding" vsizetype="Minimum">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="toolTip">
+      <string>Strength of feedback from a connected stylus when its barrel button toggles the eraser. Set to 0 to disable.</string>
+     </property>
+    </widget>
+   </item>
+   <item>
     <widget class="KisSliderSpinBox" name="intMaxAllowedBrushSpeed" native="true">
      <property name="sizePolicy">
       <sizepolicy hsizetype="MinimumExpanding" vsizetype="Minimum">

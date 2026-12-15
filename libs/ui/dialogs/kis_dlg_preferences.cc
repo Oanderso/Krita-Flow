@@ -40,6 +40,10 @@
 #include <QSurfaceFormat>
 #include <QColorSpace>
 
+#ifdef Q_OS_ANDROID
+#include <QAndroidJniObject>
+#endif
+
 #include <KisApplication.h>
 #include <KisDocument.h>
 #include <kis_icon.h>
@@ -1618,6 +1622,10 @@ void TabletSettingsTab::setDefault()
     m_page->chkUseIgnoreHistoricTabletEventsWorkaround->setChecked(cfg.useIgnoreHistoricTabletEventsWorkaround(true));
 #endif
 
+#ifdef Q_OS_ANDROID
+    m_page->intFlowStylusHapticStrength->setValue(cfg.flowStylusHapticStrength(true));
+#endif
+
     m_page->chkUseTimestampsForBrushSpeed->setChecked(false);
     m_page->intMaxAllowedBrushSpeed->setValue(30);
     m_page->intBrushSpeedSmoothing->setValue(3);
@@ -1679,6 +1687,16 @@ TabletSettingsTab::TabletSettingsTab(QWidget* parent, const char* name): QWidget
     m_page->chkUseIgnoreHistoricTabletEventsWorkaround->setChecked(cfg.useIgnoreHistoricTabletEventsWorkaround());
 #else
     m_page->chkUseIgnoreHistoricTabletEventsWorkaround->hide();
+#endif
+
+#ifdef Q_OS_ANDROID
+    m_page->intFlowStylusHapticStrength->setRange(0, 100);
+    m_page->intFlowStylusHapticStrength->setValue(cfg.flowStylusHapticStrength());
+    KisSpinBoxI18nHelper::install(m_page->intFlowStylusHapticStrength, [](int value) {
+        return i18np("Stylus haptic strength: {n}%", "Stylus haptic strength: {n}%", value);
+    });
+#else
+    m_page->intFlowStylusHapticStrength->hide();
 #endif
 
     m_page->intMaxAllowedBrushSpeed->setRange(1, 100);
@@ -3032,6 +3050,15 @@ bool KisDlgPreferences::editPreferences(std::optional<PageDesc>page)
 #if KRITA_QT_HAS_ANDROID_IGNORE_HISTORIC_TABLET_EVENTS
         cfg.setUseIgnoreHistoricTabletEventsWorkaround(
             m_tabletSettings->m_page->chkUseIgnoreHistoricTabletEventsWorkaround->isChecked());
+#endif
+
+#ifdef Q_OS_ANDROID
+        const int flowHapticStrength = m_tabletSettings->m_page->intFlowStylusHapticStrength->value();
+        cfg.setFlowStylusHapticStrength(flowHapticStrength);
+        QAndroidJniObject::callStaticMethod<void>("org/krita/android/FlowStylusSupport",
+                                                  "setHapticStrength",
+                                                  "(I)V",
+                                                  jint(flowHapticStrength));
 #endif
 
         cfg.writeEntry<int>("maxAllowedSpeedValue", m_tabletSettings->m_page->intMaxAllowedBrushSpeed->value());

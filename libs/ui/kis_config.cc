@@ -1639,6 +1639,16 @@ void KisConfig::setUseRightMiddleTabletButtonWorkaround(bool value)
 }
 
 #ifdef Q_OS_ANDROID
+int KisConfig::flowStylusHapticStrength(bool defaultValue) const
+{
+    return defaultValue ? 50 : qBound(0, m_cfg.readEntry("flowStylusHapticStrength", 50), 100);
+}
+
+void KisConfig::setFlowStylusHapticStrength(int value)
+{
+    m_cfg.writeEntry("flowStylusHapticStrength", qBound(0, value, 100));
+}
+
 bool KisConfig::usePageUpDownMouseButtonEmulationWorkaround(bool defaultValue) const
 {
     bool fallback = KisAndroidUtils::looksLikeXiaomiDevice();

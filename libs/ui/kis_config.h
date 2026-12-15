@@ -426,6 +426,9 @@ public:
     void setUseRightMiddleTabletButtonWorkaround(bool value);
 
 #ifdef Q_OS_ANDROID
+    int flowStylusHapticStrength(bool defaultValue = false) const;
+    void setFlowStylusHapticStrength(int value);
+
     bool usePageUpDownMouseButtonEmulationWorkaround(bool defaultValue = false) const;
     void setUsePageUpDownMouseButtonEmulationWorkaround(bool value);
 

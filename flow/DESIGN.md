@@ -234,37 +234,37 @@ Keep normal `QTabletEvent` routing intact for pressure, tilt, hover and stroke b
 
 ```mermaid
 sequenceDiagram
-    participant A as Android MotionEvent
+    participant A as Pen input
     participant B as MainActivity
-    participant C as JNI bridge
+    participant C as FlowStylusSupport
     participant D as Qt GUI thread
-    A->>B: Generic stylus button press while hovering
-    B->>C: toggleFlowEraser
-    C->>D: Queued invoke
+    A->>B: Stylus button or F21 press
+    B->>C: handleEraserButton(device)
+    C->>C: Deduplicate and request pen vibration
+    C->>D: toggleFlowEraser via JNI
     D->>D: Trigger erase_action if enabled
-    A->>B: Matching generic button release
-    B->>B: Consume qualifying release
 ```
 
-Implemented in `MainActivity.dispatchGenericMotionEvent()`, the Java filter intercepts events only when native libraries have loaded, source is stylus, at least one pointer exists, pointer zero pressure is zero, and the reported action button is `BUTTON_STYLUS_PRIMARY` or `BUTTON_STYLUS_SECONDARY`.
+`MainActivity.dispatchGenericMotionEvent()` accepts primary or secondary Android stylus button events. `dispatchKeyEvent()` accepts F21 from a device that advertises a stylus source or has a narrowly pen-like name, covering the OPPO/OnePlus vendor path. Both press routes converge in `FlowStylusSupport`.
 
-- A qualifying `ACTION_BUTTON_PRESS` logs `Flow stylus barrel button pressed` and calls `JNIWrappers.toggleFlowEraser()`. It is consumed.
-- A qualifying `ACTION_BUTTON_RELEASE` is consumed without another toggle.
-- All other events go to `super.dispatchGenericMotionEvent(event)`. Upstream touchpad support in `onGenericMotionEvent()` remains untouched.
+- A qualifying press logs its route, is deduplicated for 150 ms, toggles the eraser through JNI and requests haptic feedback from the reporting input device.
+- Matching generic button releases and F21 key-up events are consumed without another toggle.
+- Repeated key-down events are consumed but do not toggle.
+- All unrelated events go to the superclass. Upstream touchpad support in `onGenericMotionEvent()` remains untouched.
 - The Java static native declaration maps to `Java_org_krita_android_JNIWrappers_toggleFlowEraser(JNIEnv *, jclass)` in `krita/main.cc`.
 - The native function checks for a Qt application, queues a function on the application thread, then checks the Krita part, modal widgets, active main window and enabled `erase_action`. The action's normal trigger handles the actual eraser state.
 
 This is **eraser-mode toggling** for the current native brush. It does not manage an independent eraser preset, change tools while drawing, implement long-press temporary erasing, or handle all possible device button delivery paths.
 
-Some styluses report a mouse button, key event or contact-time button state. Android and vendor firmware may consume a barrel event before the app receives it. Do not assume the implemented hover route covers those cases. First collect actual events on the Tab S11 Ultra and representative devices. Avoid recording canvas content or unrelated sensitive input in diagnostics.
+Some styluses report a mouse button or another vendor key, and Android or vendor firmware may consume a barrel event before the app receives it. Do not assume the implemented MotionEvent and F21 routes cover every pen. First collect actual events on the Find N5, Tab S11 Ultra and representative devices. Avoid recording canvas content or unrelated sensitive input in diagnostics.
 
 Useful diagnostic command:
 
 ```bash
-adb logcat -s krita.MainActivity
+adb logcat -s krita.MainActivity krita.FlowStylus
 ```
 
-If expanding support, identify the exact Android event path, add a transition/deduplication mechanism if required, preserve Qt stroke delivery, and ensure one press causes one toggle. Keep JNI class/method/signature and UI-thread dispatch synchronized. A later customizable short-press/hold distinction should include cancellation, focus loss, release and previous tool restoration tests.
+If expanding support, identify the exact Android event path, extend the existing transition/deduplication boundary, preserve Qt stroke delivery, and ensure one press causes one toggle. Keep JNI class/method/signature and UI-thread dispatch synchronized. A later customizable short-press/hold distinction should include cancellation, focus loss, release and previous tool restoration tests.
 
 ## 7. Tablet interface architecture
 
@@ -346,6 +346,7 @@ A suitable next increment is an original compact right-anchored tablet panel wit
 | `touchPainting` | Existing saved setting | Default disabled on Android, user overrides stay |
 | `layerThumbnailSize` | Existing saved setting | Default 44 on Android, user overrides stay |
 | `FlowQuickTools` | Toolbar object name | Layout and view menu identity |
+| `flowStylusHapticStrength` | Android setting, integer 0–100 | Stylus-button feedback strength; 0 disables feedback, default 50 |
 | `ColorSelectorNg`, `KisLayerBox`, `PresetDocker` | Native docker IDs | Link toolbar controls to existing panels |
 | `io.github.oanderso.kritaflow` | Base Android application ID | Separates fork from official Krita |
 | `io.github.oanderso.kritaflow.debug` | Debug preview install ID | Current APK build path |
@@ -358,6 +359,25 @@ Package ID, namespace, class names and app label serve different purposes. Chang
 
 The initial Flow APK still has upstream images and much of upstream product metadata. Future visual branding work should preserve appropriate attribution and check the app icon, About screen, store integrations and Android label behavior.
 
+### 8.1 Stylus eraser and haptic feedback
+
+Android stylus handling is split deliberately across Java and native Krita code:
+
+| Component | Responsibility |
+|---|---|
+| `MainActivity.dispatchGenericMotionEvent()` | Recognizes primary/secondary stylus barrel-button press and release events |
+| `MainActivity.dispatchKeyEvent()` | Recognizes the F21 key path emitted by some OPPO/OnePlus pen firmware |
+| `FlowStylusSupport` | Identifies pen devices, deduplicates overlapping reports, invokes the eraser JNI bridge and requests input-device vibration |
+| `JNIWrappers.toggleFlowEraser()` / `krita/main.cc` | Queues the existing `erase_action` on the Qt GUI thread |
+| `KisConfig::flowStylusHapticStrength()` | Persists the Android preference with a range of 0–100 and a default of 50 |
+| Tablet Settings | Exposes the strength slider and sends changes to the Java bridge immediately |
+
+`FlowStylusSupport` requests the `Vibrator` associated with the actual Android `InputDevice`. On Android 12 and later it uses the device's `VibratorManager`; on older supported Android versions it uses `InputDevice.getVibrator()`. It intentionally has no system-vibrator fallback. A pen without an exposed vibrator still toggles the eraser but does not vibrate the tablet body. Hardware with amplitude control maps 1–100 to Android amplitude 1–255. Other pen hardware approximates strength with a 4–22 ms pulse. A setting of 0 skips vibration entirely.
+
+The F21 fallback is accepted only from a device that advertises a stylus source or has a narrowly pen-like device name. A 150 ms monotonic debounce protects against firmware that reports one physical press through both MotionEvent and key paths. Do not remove this boundary or forward F21 to both Java and Qt: the upstream Android integration can translate high function keys into mouse clicks, which would produce duplicate or unrelated actions.
+
+The Java SharedPreferences value is only an early-start cache. `KisConfig` remains the authoritative user setting; startup and preference application synchronize its value to Java. Keep the Java method name and signature `org/krita/android/FlowStylusSupport.setHapticStrength(I)V` synchronized with both C++ call sites.
+
 ## 9. Suggested extension points
 
 Use this map to select the smallest sensible place to implement a feature.
@@ -366,7 +386,7 @@ Use this map to select the smallest sensible place to implement a feature.
 |---|---|---|
 | New tap, drag, hold or gesture binding | Flow profile, `KisTouchGestureAction`, upstream matcher as needed | Existing canvas painting, gesture conflicts, saved profiles |
 | Gesture sensitivity or feedback | `FlowBrushGesture.h` and native action | Math limits, axis lock, device scale, onscreen messages |
-| Pen button modes or hardware support | `MainActivity.java`, JNI wrapper and native action | Actual event logs, one press/one toggle, pen stroke continuity |
+| Pen button modes or hardware support | `MainActivity.java`, `FlowStylusSupport.java`, JNI wrapper and native action | Actual event logs, one press/one toggle, pen stroke continuity, input-device haptics |
 | Right toolbar and minimized workspace | `KisMainWindow.cpp` and native Qt action/tool APIs | Focus, visibility, resize, existing actions and keyboard |
 | Custom brush size/opacity sliders | Active `KisCanvasResourceProvider` and existing brush-control handlers | Shared size, opacity, presets and document switching |
 | Touch-friendly layer list and swipe actions | LayerBox, NodeView, NodeDelegate and native node model | Groups, masks, ordering, opacity, visibility, locks and undo |
