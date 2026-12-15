@@ -1,3 +1,17 @@
+# Krita Flow
+
+Krita Flow is an independent Android-focused fork that builds on KDE Krita's painting engine and native tools. The project targets a stylus-first tablet experience, with the Samsung Galaxy Tab S11 Ultra as the first hardware acceptance device.
+
+- [Flow overview and preview instructions](FLOW.md)
+- [Developer and coding-assistant instructions](AGENTS.md)
+- [Design reference and upstream change map](flow/DESIGN.md)
+- [Android build, signing, and regression testing guide](flow/BUILD_AND_TEST.md)
+- [Android APK builds](https://github.com/Oanderso/Krita-Flow/actions/workflows/android.yml)
+
+The following original upstream Krita README is retained for project context and attribution. Its pipeline badges and branch status refer to upstream KDE Krita.
+
+---
+
 ![Picture](https://krita.org/images/krita-logo-light.svg)
 
 | CI Name     | Master | Stable | Release |

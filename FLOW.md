@@ -2,6 +2,12 @@
 
 An independent Android-focused fork of KDE Krita. The first milestone is based on upstream tag `v6.0.5`, commit `1706bc8e0469b330017001fe9ddf89ddbfe15950` (Qt 5 for the Android build). It retains Krita's native brush, layer, document and rendering architecture. Upstream copyright and license files are preserved.
 
+## Developer documentation
+
+- [AGENTS.md](AGENTS.md) provides repository guidance for coding assistants and developers.
+- [Design and source map](flow/DESIGN.md) explains the upstream delta, feature integration, invariants, and extension points.
+- [Build and testing guide](flow/BUILD_AND_TEST.md) covers native Android compilation, APK signing, error diagnosis, and regression tests.
+
 ## First preview
 
 - A separate Android application ID, `io.github.oanderso.kritaflow.debug` for debug previews, allows side-by-side installation with the official app.
@@ -28,7 +34,7 @@ Without repository Actions secrets, the build uses a disposable Android debug si
 - `FLOW_KEY_ALIAS`
 - `FLOW_KEY_PASSWORD`
 
-The workflow signs the APK with that key and verifies its signature. Keep a backup of the keystore and never commit it to this public repository. Preview version codes increase with the workflow run number. Install/update the same package ID with the same signer. APK signing does not affect the artwork format.
+The workflow signs the APK with that key and verifies its signature. Keep a backup of the keystore and never commit it to this public repository. Preview version codes use the workflow run number when provided. Verify that the resulting version code is suitable for an existing install when switching build paths. Install/update the same package ID with the same signer. APK signing does not affect the artwork format.
 
 ## Device acceptance checklist
 
