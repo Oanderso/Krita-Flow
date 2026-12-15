@@ -27,11 +27,11 @@ The builder image tag and KDE-hosted binary dependency archives can change indep
 
 ## 2. Workflow operation
 
-The complete source is already imported. The initial import workflow [run 49615243885](https://github.com/Oanderso/Krita-Flow/actions/runs/49615243885) completed the source import and queued the first APK build. Check the actual run for its latest build result.
+The complete source is already imported. The initial import workflow [run 49615243885](https://github.com/Oanderso/Krita-Flow/actions/runs/49615243885) completed the source import and passed the focused tests, but the first APK build stopped before native compilation. See the incident below and check the newest run for the retry result.
 
 For routine development use [Actions → Android arm64 preview](https://github.com/Oanderso/Krita-Flow/actions/workflows/android.yml).
 
-The workflow is triggered manually and by pushes to `main` affecting `libs/`, `krita/`, `plugins/` or `packaging/`. It also supports a callable mode with a specific source ref so the import workflow can build the newly imported commit. A documentation-only commit does not trigger a native build. Editing only `flow/build-android.sh`, its test scripts or the workflow itself does not match the current push paths, so manually dispatch an APK build to verify such changes.
+The workflow is triggered manually and by pushes to `main` affecting `libs/`, `krita/`, `plugins/`, `packaging/`, `flow/build-android.sh`, `flow/test-*` or `.github/workflows/android.yml`. It also supports a callable mode with a specific source ref so the import workflow can build the newly imported commit. A documentation-only commit does not trigger a native build.
 
 ```mermaid
 flowchart TD
@@ -46,7 +46,7 @@ flowchart TD
 1. Checks out the selected source revision.
 2. Runs `bash flow/test-input.sh`.
 3. Frees unused preinstalled SDK space on the ephemeral CI runner. This cleanup is designed for that disposable runner and should not be copied to an ordinary workstation.
-4. Launches the KDE Android builder container with the checkout mounted at `/src` and output at `/out`. The default ABI is ARM64 and GitHub passes the workflow run number for the Android version code.
+4. Launches the KDE Android builder container as root inside the disposable container with the checkout mounted at `/src` and output at `/out`. This explicitly selects an existing user and assigns `HOME=/root`. The default ABI is ARM64 and GitHub passes the workflow run number for the Android version code.
 5. `flow/build-android.sh` sources `/var/lib/ci-files/setup-environment.sh` for the SDK/NDK environment, fetches the two pinned KDE tooling repositories, creates the Python virtual environment, generates `.kde-ci.yml` in the container's checked-out working tree, and calls KDE's native build driver.
 6. The driver uses the KDE dependency package project `teams/ci-artifacts/krita-android-arm64-v8a` and the native toolchain to compile Krita. It uses an out-of-tree workdir.
 7. The upstream `build-tools/ci-scripts/build-android-package.py` calls the native `create-apk` target, which prepares the Qt Android deployment and Gradle package.
@@ -69,14 +69,20 @@ The in-container locations matter:
 
 The upstream `androiddeployqt` tooling expects dependency installation and compilation outside the source tree. Preserve that separation. The native build is CPU-, memory-, disk- and network-intensive and can take a substantial time on GitHub-hosted runners. The repository workflow currently uses ephemeral container build/cache paths, so it should not be assumed that a later build will reuse compiled objects.
 
-### 2.1 Local Linux build with Docker
+### 2.1 First build incident
+
+On 2026-12-15, [the initial Android job](https://github.com/Oanderso/Krita-Flow/actions/runs/49615243885/job/152796517416) downloaded the KDE SDK 36 image successfully. Docker then failed to start it with exit code 125 and the error `unable to find user user: no matching entries in passwd file`. The image configuration for the observed digest `sha256:f61760b1edbb88e23ecd9b2559736f72f0e37c565ad2eafb47a62f684ea301a2` declares `User=user`. No native compilation or APK packaging ran on that attempt.
+
+The workflow now uses `docker run --user 0:0 -e HOME=/root` to run inside the ephemeral builder with a valid account. This matches the upstream developer Docker environment's use of root during setup. The source and Android toolchain are unchanged. The workflow now also triggers on build helper, input test and build workflow edits. Verify the subsequent run to confirm container startup and all downstream stages.
+
+### 2.2 Local Linux build with Docker
 
 From a complete fork checkout, with Docker installed, an equivalent unsigned-secret/debug-signing preview build can be attempted using the same upstream builder:
 
 ```bash
 bash flow/test-input.sh
 mkdir -p "$PWD/flow-output"
-docker run --rm \
+docker run --rm --user 0:0 -e HOME=/root \
   -v "$PWD:/src" \
   -v "$PWD/flow-output:/out" \
   -e KDECI_ANDROID_ABI=arm64-v8a \

@@ -77,7 +77,7 @@ The final command returns exit status 1 when differences exist. Use full history
 
 ## 3. Implementation status
 
-The first Flow source commit and its upstream import were confirmed on the repository. As of the initial development session on 2026-12-15, the focused C++ calculation and profile tests passed locally and in the import/build workflow. The native Android build was in progress. Do not treat that historical status as current CI or device certification. Check the newest workflow and physical test report.
+The first Flow source commit and its upstream import were confirmed on the repository. As of the initial development session on 2026-12-15, the focused C++ calculation and profile tests passed locally and in the import/build workflow. The first Android build stopped before compilation because the KDE Docker image declared a default user absent from the image. The workflow was adjusted to select the root user inside the disposable build container. See the [build incident record](BUILD_AND_TEST.md#21-first-build-incident). Do not treat that historical status as current CI or device certification. Check the newest workflow and physical test report.
 
 | Capability | Initial implementation | Validation or remaining work |
 |---|---|---|

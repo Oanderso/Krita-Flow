@@ -23,7 +23,7 @@ The toolbar is a first pass using the existing dockers. A floating color panel, 
 
 ## APK builds
 
-Actions → **Android arm64 preview** → Run workflow. The first import workflow also starts the Android build automatically. The artifact contains the APK and logs. It uses KDE's Android SDK 36 / Qt5 container and pinned dependency-management and CI utility repositories. Dependency packages are downloaded from KDE's public package infrastructure; the container tag tracks KDE's image. The build needs substantial disk space and compilation time. No test on an actual Tab S11 Ultra has been completed yet.
+Actions → **Android arm64 preview** → Run workflow. The first import workflow also starts the Android build automatically. A successful build artifact contains the APK and logs. The initial build encountered a container startup issue documented in the [build guide](flow/BUILD_AND_TEST.md#21-first-build-incident). It uses KDE's Android SDK 36 / Qt5 container and pinned dependency-management and CI utility repositories. Dependency packages are downloaded from KDE's public package infrastructure; the container tag tracks KDE's image. The build needs substantial disk space and compilation time. No test on an actual Tab S11 Ultra has been completed yet.
 
 ### Signing
 

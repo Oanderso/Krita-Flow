@@ -22,6 +22,9 @@ on:
       - 'krita/**'
       - 'plugins/**'
       - 'packaging/**'
+      - 'flow/build-android.sh'
+      - 'flow/test-*'
+      - '.github/workflows/android.yml'
 permissions:
   contents: read
 jobs:
@@ -47,7 +50,8 @@ jobs:
           FLOW_KEY_PASSWORD: ${{ secrets.FLOW_KEY_PASSWORD }}
         run: |
           mkdir -p "$RUNNER_TEMP/flow-output"
-          docker run --rm \
+          # KDE builder image declares USER user, which is absent in the image.
+          docker run --rm --user 0:0 -e HOME=/root \
             -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/flow-output:/out" \
             -e KDECI_ANDROID_ABI=arm64-v8a -e FLOW_BUILD_NUMBER \
             -e FLOW_KEYSTORE_BASE64 -e FLOW_KEYSTORE_PASSWORD -e FLOW_KEY_ALIAS -e FLOW_KEY_PASSWORD \
