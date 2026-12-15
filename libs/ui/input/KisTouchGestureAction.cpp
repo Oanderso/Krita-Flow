@@ -13,7 +13,7 @@
 #include <kis_canvas2.h>
 #include <kis_canvas_resource_provider.h>
 #include <kis_image_config.h>
-#include <kis_input_manager.h>
+#include "kis_input_manager.h"
 #include <KisViewManager.h>
 #include <kactioncollection.h>
 #include <kis_debug.h>

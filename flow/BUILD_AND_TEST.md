@@ -75,6 +75,8 @@ On 2026-12-15, [the initial Android job](https://github.com/Oanderso/Krita-Flow/
 
 The workflow now uses `docker run --user 0:0 -e HOME=/root` to run inside the ephemeral builder with a valid account. This matches the upstream developer Docker environment's use of root during setup. The source and Android toolchain are unchanged. The workflow now also triggers on build helper, input test and build workflow edits. Verify the subsequent run to confirm container startup and all downstream stages.
 
+That retry reached 40% of native compilation and then correctly rejected `#include <kis_input_manager.h>` in `KisTouchGestureAction.cpp`: the header is private to the same source directory and is not exported through an angle-bracket include path. Flow now uses the local quoted include `"kis_input_manager.h"`. This is a build-visibility correction only; it does not change input behavior.
+
 ### 2.2 Local Linux build with Docker
 
 From a complete fork checkout, with Docker installed, an equivalent unsigned-secret/debug-signing preview build can be attempted using the same upstream builder:
