@@ -2,6 +2,13 @@
 #pragma once
 
 #include "KisMainWindow.h"
+#include "FlowMode.h"
+#include <QToolBar>
+#include <QMenuBar>
+#include <QStatusBar>
+#include <QMdiArea>
+#include <QTabBar>
+#include <QChildEvent>
 #include "KisViewManager.h"
 #include "KisDocument.h"
 #include "kis_canvas_resource_provider.h"
@@ -46,8 +53,10 @@ class FlowWorkspace final : public QObject
     QPoint dragOffset;
     bool dragging = false;
     bool hadDocument = false;
-    bool hidden = false;
-    bool returnClassic = false;
+    FlowMode mode;
+    bool applying = false;
+    bool compact = false;
+    QList<QPointer<QWidget>> hiddenTabs;
     double maximum = 1000;
     QTimer refresh;
 
@@ -236,10 +245,39 @@ class FlowWorkspace final : public QObject
         return p && p->name()==QStringLiteral("Krita Flow");
     }
 
+    bool standardControl(QWidget *w) const
+    {
+        if (w->parentWidget() == win)
+            return qobject_cast<QDockWidget*>(w) || qobject_cast<QToolBar*>(w)
+                || qobject_cast<QMenuBar*>(w) || qobject_cast<QStatusBar*>(w)
+                || qobject_cast<QTabBar*>(w);
+        return qobject_cast<QTabBar*>(w) && qobject_cast<QMdiArea*>(w->parentWidget());
+    }
+
+    void suppress(QWidget *w)
+    {
+        if (!standardControl(w)) return;
+        w->installEventFilter(this);
+        if (!w->isHidden()) {
+            if (qobject_cast<QTabBar*>(w) && qobject_cast<QMdiArea*>(w->parentWidget())
+                && !hiddenTabs.contains(QPointer<QWidget>(w))) hiddenTabs.append(QPointer<QWidget>(w));
+            w->hide();
+        }
+    }
+
     void updateMode()
     {
         closePanel();
-        const bool show = manager->document() && flowProfile() && canvas->isChecked() && !hidden;
+        compact = manager->document() && flowProfile() && canvas->isChecked();
+        if (compact) {
+            for (auto *w : win->findChildren<QWidget*>(QString(),Qt::FindDirectChildrenOnly)) suppress(w);
+            for (auto *tab : win->findChildren<QTabBar*>()) suppress(tab);
+        } else {
+            const auto tabs = hiddenTabs;
+            hiddenTabs.clear();
+            for (const auto &tab : tabs) if (tab) tab->show();
+        }
+        const bool show = compact && mode.showFlow();
         for (auto *f : {left,right,rail}) f->setVisible(show);
         if (show) {
             maximum = qMax(1.0,double(KisImageConfig(true).maxBrushSize()));
@@ -249,19 +287,41 @@ class FlowWorkspace final : public QObject
         } else refresh.stop();
     }
 
+    void applyMode()
+    {
+        closePanel();
+        applying = true;
+        canvas->setChecked(mode.canvasOnly());
+        applying = false;
+        // Native Android can reject a transition while a toolbar is expanded.
+        if (canvas->isChecked() != mode.canvasOnly())
+            mode = {canvas->isChecked() ? FlowMode::Flow : FlowMode::Classic, false};
+        updateMode();
+    }
+
     void documentChanged()
     {
         bool active = manager->document()!=nullptr;
+        win->setProperty("flowProfileActive",flowProfile());
         if (active != hadDocument) {
             hadDocument = active;
-            hidden = returnClassic = false;
-            if (flowProfile()) canvas->setChecked(active);
+            mode = {active ? FlowMode::Flow : FlowMode::Classic, false};
+            if (flowProfile()) { applyMode(); return; }
         }
         updateMode();
     }
 
     bool eventFilter(QObject *obj,QEvent *e) override
     {
+        if (compact && canvas->isChecked()) {
+            if (obj==win && e->type()==QEvent::ChildPolished) {
+                auto *child = static_cast<QChildEvent*>(e)->child();
+                if (auto *w = qobject_cast<QWidget*>(child)) suppress(w);
+            }
+            if (e->type()==QEvent::Show && obj!=win) {
+                if (auto *w = qobject_cast<QWidget*>(obj)) suppress(w);
+            }
+        }
         if (obj==win && e->type()==QEvent::Resize) place();
         if (obj==win && (e->type()==QEvent::Close || e->type()==QEvent::Hide)) closePanel();
         if (obj==shield) {
@@ -402,19 +462,19 @@ public:
         win->actionCollection()->addAction("flow_hide_controls",hide);
         connect(hide,&QAction::triggered,this,[this] {
             if (!flowProfile()) {canvas->trigger(); return;}
-            if (hidden) {
-                hidden = false;
-                if (returnClassic) canvas->setChecked(false);
-                returnClassic = false;
-            } else {
-                returnClassic = !canvas->isChecked();
-                if (returnClassic) canvas->setChecked(true);
-                hidden = canvas->isChecked();
-            }
-            updateMode();
+            mode.toggleControls();
+            applyMode();
         });
-        connect(canvas,&QAction::toggled,this,[this](bool checked) {
-            if (!checked) hidden = returnClassic = false;
+        auto *swap = new QAction(i18n("Switch Flow and Classic"),win);
+        win->actionCollection()->addAction("flow_swap_workspace",swap);
+        connect(swap,&QAction::triggered,this,[this] {
+            if (!flowProfile()) {canvas->trigger(); return;}
+            mode.swapWorkspace();
+            applyMode();
+        });
+        connect(canvas,&QAction::toggled,this,[this](bool) {
+            if (applying) return;
+            mode = {canvas->isChecked() ? FlowMode::Flow : FlowMode::Classic, false};
             updateMode();
         });
         connect(manager,&KisViewManager::viewChanged,this,[this] {
@@ -423,8 +483,11 @@ public:
         });
         connect(KisInputProfileManager::instance(),&KisInputProfileManager::currentProfileChanged,
                 this,[this] {
-            if (manager->document()) canvas->setChecked(flowProfile());
-            updateMode();
+            if (manager->document()) {
+                mode = {flowProfile() ? FlowMode::Flow : FlowMode::Classic, false};
+                win->setProperty("flowProfileActive",flowProfile());
+                applyMode();
+            } else documentChanged();
         });
         QTimer::singleShot(0,this,&FlowWorkspace::documentChanged);
     }

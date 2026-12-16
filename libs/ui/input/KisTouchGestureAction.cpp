@@ -41,7 +41,7 @@ KisTouchGestureAction::KisTouchGestureAction()
     shortcuts.insert(i18n("Activate Move Tool"), KisToolMove);
     shortcuts.insert(i18n("Activate Transform Tool"), KisToolTransform);
     shortcuts.insert(i18n("Adjust brush opacity horizontally or size vertically"), FlowAdjustBrush);
-    shortcuts.insert(i18n("Toggle Flow controls"), FlowHideControls);
+    shortcuts.insert(i18n("Switch Flow and Classic"), FlowHideControls);
     setShortcutIndexes(shortcuts);
 }
 
@@ -120,7 +120,7 @@ void KisTouchGestureAction::end(QEvent *event)
         break;
     case FlowHideControls:
 #ifdef Q_OS_ANDROID
-        actionName = QStringLiteral("flow_hide_controls");
+        actionName = QStringLiteral("flow_swap_workspace");
 #else
         actionName = QStringLiteral("view_show_canvas_only");
 #endif
@@ -137,6 +137,10 @@ void KisTouchGestureAction::end(QEvent *event)
     } else {
         auto *window = KisPart::instance()->currentMainwindow();
         if (!window) return;
+#ifdef Q_OS_ANDROID
+        if (m_shortcut == ToggleCanvasOnlyShortcut && window->property("flowProfileActive").toBool())
+            actionName = QStringLiteral("flow_hide_controls");
+#endif
         KisKActionCollection *actionCollection = window->actionCollection();
         QAction *action = actionCollection->action(actionName);
         if (action) {

@@ -1,10 +1,32 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "../libs/ui/input/FlowBrushGesture.h"
+#include "../libs/ui/FlowMode.h"
 #include <cassert>
 #include <cmath>
 
 int main()
 {
+    FlowMode mode;
+    for (int i=0; i<10; ++i) {
+        assert(mode.showFlow() && mode.canvasOnly());
+        mode.toggleControls();
+        assert(!mode.showFlow() && mode.canvasOnly());
+        mode.toggleControls();
+        assert(mode.showFlow());
+        mode.swapWorkspace();
+        assert(!mode.showFlow() && !mode.canvasOnly());
+        mode.toggleControls();
+        assert(!mode.showFlow() && mode.canvasOnly());
+        mode.toggleControls();
+        assert(!mode.canvasOnly());
+        mode.toggleControls();
+        mode.swapWorkspace();
+        assert(mode.showFlow());
+        mode.toggleControls();
+        mode.swapWorkspace();
+        assert(!mode.canvasOnly());
+        mode.swapWorkspace();
+    }
     using Axis = FlowBrushGesture::Axis;
     FlowBrushGesture gesture;
     gesture.begin(20, .5, 1000);

@@ -15,7 +15,7 @@ An independent Android-focused fork of KDE Krita. The first milestone is based o
 - Two-finger tap undo, three-finger tap redo, one-finger hold merged-color sampling and two-finger canvas navigation reuse Krita's existing recognizer.
 - Drag three fingers right to raise opacity or left to lower it. Drag up to enlarge the brush or down to shrink it. The first dominant axis locks until release.
 - Finger painting defaults to off on Android. It can be enabled in Krita's general touch settings for penless devices.
-- Tap the canvas with four fingers to switch between Flow and the full Classic Krita workspace. Five fingers hide the controls and restore the previous mode on the next tap.
+- Tap the canvas with five fingers to switch between Flow and the full Classic Krita workspace. Four fingers hide the controls and restore the previous mode on the next tap.
 - Drag the grip above Size and Opacity to move both sliders together. The position persists across launches.
 - Tap Brush, Tools, Layers or the foreground swatch at upper right. Tap outside to dismiss. File also offers Classic mode.
 - Larger default layer thumbnails, visibility toggles and layer controls on Android.

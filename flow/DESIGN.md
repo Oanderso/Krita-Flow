@@ -82,7 +82,7 @@ The first Flow source commit and its upstream import were confirmed on the repos
 | Capability | Initial implementation | Validation or remaining work |
 |---|---|---|
 | Two-finger tap undo, three-finger tap redo | Inherited native bindings in Flow profile | Device timing and interaction tests |
-| Four / five fingers | Classic toggle / hide and restore controls | Device testing pending |
+| Four / five fingers | Hide and restore controls / Classic toggle | Device testing pending |
 | Two-finger pan, zoom, rotate | Inherited native combined canvas action | Device test |
 | Long-touch merged color sampling | Inherited one-finger hold shortcut | Device test |
 | Three-finger brush size/opacity | New native shortcut and calculation class | Math/profile tests passed; full input dispatch and drawing test pending |
@@ -186,8 +186,8 @@ The action section name establishes the action class. The first number identifie
 |---|---|---|
 | Two-finger tap | Touch Gestures `{0;4;[];0;0;2}` | Upstream undo |
 | Three-finger tap | Touch Gestures `{1;4;[];0;0;3}` | Upstream redo |
-| Four-finger tap | Touch Gestures `{2;4;[];0;0;4}` | Classic ↔ Flow via native canvas-only |
-| Five-finger tap | Touch Gestures `{10;4;[];0;0;5}` | Toggle Flow controls via action 16 |
+| Four-finger tap | Touch Gestures `{2;4;[];0;0;4}` | Toggle bare canvas in Flow profile |
+| Five-finger tap | Touch Gestures `{10;4;[];0;0;5}` | Switch Flow and Classic via action 16 |
 | One-finger hold | Alternate Invocation `{4;4;[];0;0;b}` | Upstream merged foreground color sampling |
 | Two-finger drag | Zoom and Rotate Canvas `{0;4;[];0;0;7}` | Upstream combined navigation |
 | Three-finger drag | Touch Gestures `{f;4;[];0;0;8}` | New Flow action |
@@ -274,7 +274,9 @@ Flow's first UI uses native Qt Widgets integrated into `KisMainWindow`. The norm
 
 ### 7.1 Flow workspace
 
-On Android the first document in the Krita Flow profile checks `view_show_canvas_only`. Krita hides its own chrome and restores it when unchecked. Four fingers or File → Classic use that same action. Five fingers trigger `flow_hide_controls`. Track the prior mode in returnClassic so a second five-finger tap restores it. Reset temporary state when closing the last document.
+On Android the first document starts in Flow. [FlowMode.h](../libs/ui/FlowMode.h) tracks the chosen workspace independently of temporary bare canvas. Four fingers toggle bare canvas via flow_hide_controls. Five fingers swap workspaces via flow_swap_workspace and clear bare canvas. The serialized shortcuts remain 2 and 16 for saved profiles. File → Classic exits through the native canvas action.
+
+[KisViewManager.cpp](../libs/ui/KisViewManager.cpp) forces standard chrome off for a Flow canvas session without changing the user's visibility preferences. Skip delayed canvas layout restoration in this session. FlowWorkspace also suppresses late shows of window controls and document tabs. Allow the native normal layout to restore when the action unchecks. Leave other input profiles on native canvas behavior.
 
 Keep overlays outside the saved dock layout. The grip saves normalized coordinates in QSettings on release. Size uses a logarithmic slider, opacity a linear one. User slider actions write to the active canvas resource provider. A 125 ms timer runs while visible to mirror external changes without writing them back.
 

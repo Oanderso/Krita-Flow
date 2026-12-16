@@ -213,7 +213,7 @@ Use a disposable test artwork. Keep existing user artwork and settings out of de
 | Layer operations | Add, delete, reorder, duplicate, rename, lock, change opacity/blending and undo | Native layer model and undo remain valid |
 | Color state | Pick sample with gesture, choose color through existing selector, paint with pen | Foreground color shared by brush, selector and eyedropper |
 | Layout | Portrait, landscape, interface scaling, split screen, DeX and small windows | Core tools accessible, no clipped essential controls or unusable canvas |
-| Workspace | Four fingers twice, five fingers twice from each mode | Classic menus and saved dock layout return. Canvas-only restores the previous mode |
+| Workspace | Five fingers swap Flow and Classic. Four fingers hide and restore either. Repeat after rotation and opening a second document | No overlapping controls. Classic menus and saved dock layout return. Canvas-only restores the previous mode |
 | Rail | Drag grip, rotate, restart | Grip remains reachable and sliders follow gesture values |
 | Panels | Tap outside each popup with pen and finger | Popup closes without a mark and Classic dockers still work |
 | External controls | Keyboard shortcuts, mouse and touchpad | Native actions remain synchronized with toolbar and drawing |

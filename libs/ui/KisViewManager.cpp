@@ -1259,6 +1259,17 @@ void KisViewManager::switchCanvasOnly(bool toggled)
     updateCanvasOnlyActionState();
 
     KisViewManagerPrivate::CanvasOnlyOptions options(cfg);
+#ifdef Q_OS_ANDROID
+    if (toggled) main->setProperty("flowCanvasSession", main->property("flowProfileActive"));
+    const bool flowSession = main->property("flowCanvasSession").toBool();
+    if (flowSession) {
+        options.hideStatusbarFullscreen = options.hideDockersFullscreen = true;
+        options.hideMenuFullscreen = options.hideToolbarFullscreen = true;
+    }
+    if (!toggled) main->setProperty("flowCanvasSession", false);
+#else
+    constexpr bool flowSession = false;
+#endif
 
     if (toggled) {
         d->canvasStateInNormalMode = qtMainWindow()->saveState();
@@ -1397,7 +1408,7 @@ void KisViewManager::switchCanvasOnly(bool toggled)
     showHideScrollbars();
 
     if (toggled) {
-        if (!d->canvasStateInCanvasOnlyMode.isEmpty() &&
+        if (!flowSession && !d->canvasStateInCanvasOnlyMode.isEmpty() &&
             d->canvasOnlyOptions &&
             *d->canvasOnlyOptions == options) {
 
@@ -1411,12 +1422,13 @@ void KisViewManager::switchCanvasOnly(bool toggled)
              * See https://bugs.kde.org/show_bug.cgi?id=475973
              */
             QTimer::singleShot(0, this, [this] () {
-                this->mainWindow()->restoreState(d->canvasStateInCanvasOnlyMode);
+                if (d->inCanvasOnlyMode && !this->mainWindow()->property("flowCanvasSession").toBool())
+                    this->mainWindow()->restoreState(d->canvasStateInCanvasOnlyMode);
             });
         }
 
                // show a fading heads-up display about the shortcut to go back
-        showFloatingMessage(i18n("Going into Canvas-Only mode.\nPress %1 to go back.",
+        if (!flowSession) showFloatingMessage(i18n("Going into Canvas-Only mode.\nPress %1 to go back.",
                                  actionCollection()->action("view_show_canvas_only")->shortcut().toString(QKeySequence::NativeText)), QIcon(),
                             2000,
                             KisFloatingMessage::Low);
