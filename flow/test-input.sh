@@ -44,3 +44,10 @@ assert 'flowStylusHapticStrength' in config_h and 'qBound(0, value, 100)' in con
 assert 'intFlowStylusHapticStrength' in preferences
 print('Stylus eraser and input-device haptic source checks passed')
 PY
+
+(
+    classes=$(mktemp -d)
+    trap 'rm -rf "$classes"' EXIT
+    javac -d "$classes" packaging/android/apk/src/org/krita/android/DocumentSaverStartup.java flow/TestDocumentSaverStartup.java
+    java -cp "$classes" org.krita.android.TestDocumentSaverStartup
+)

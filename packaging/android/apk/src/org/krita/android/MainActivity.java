@@ -13,7 +13,6 @@ import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.ApplicationExitInfo;
 import android.app.ForegroundServiceStartNotAllowedException;
-import android.app.ServiceStartNotAllowedException;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -45,7 +44,8 @@ public class MainActivity extends QtActivity {
     private static boolean applicationLoaded = false;
     private static String applicationLoadingText = "";
     private boolean haveLibsLoaded = false;
-    private boolean serviceStarted = false;
+    private final DocumentSaverStartup saverStartup = new DocumentSaverStartup();
+    private boolean initialFullscreenRequested;
     private boolean inFullScreen = false;
     private DonationDialog mDonationDialog = null;
 
@@ -80,18 +80,24 @@ public class MainActivity extends QtActivity {
     public void onStart() {
         super.onStart();
 
-        // unlike onCreate where we did this before, this method is called several times throughout the
-        // lifecycle of our app, but we intend to run this method only once (and in "Foreground").
-        if (!serviceStarted) {
-            serviceStarted  = true;
-            // Full-screening the application here instead of after the main window is shown avoids
-            // some ugly flicker as the Qt UI resizes itself.
+        if (!initialFullscreenRequested) {
+            initialFullscreenRequested = true;
             trySetFullScreen(true);
-            // Keep the service started so in an unfortunate case where we're not allowed to start a
-            // foreground service, we can try to continue without it.
-            Intent docSaverServiceIntent = new Intent(this, DocumentSaverService.class);
-            startService(docSaverServiceIntent);
         }
+        warmUpDocumentSaver();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // On Android 11 a locked launch can reach onStart while still in the background.
+        warmUpDocumentSaver();
+    }
+
+    private void warmUpDocumentSaver() {
+        saverStartup.ensureStarted(
+                () -> startService(new Intent(this, DocumentSaverService.class)) != null,
+                denied -> Log.w(TAG, "Document saver startup deferred until foreground", denied));
     }
 
     @Override
@@ -129,32 +135,27 @@ public class MainActivity extends QtActivity {
     void startServiceGeneric(final String action) {
         Intent intent = new Intent(this, DocumentSaverService.class);
         intent.putExtra(action, true);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            startForegroundServiceS(intent);
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent);
-        } else {
-            startService(intent);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                startForegroundServiceS(intent);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
+            }
+        } catch (IllegalStateException denied) {
+            Log.w(TAG, "Document saver request rejected for " + action, denied);
         }
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)
     void startForegroundServiceS(Intent intent) {
         try {
-            try {
-                startForegroundService(intent);
-            } catch (ForegroundServiceStartNotAllowedException e) {
-                Log.w(TAG, "ForegroundServiceStartNotAllowedException: " + e);
-
-                // The service is already running, so maybe try saving without trying to put it in
-                // foreground. According to docs we should have a couple of minutes of runtime.
-                startService(intent);
-            }
-        } catch (ServiceStartNotAllowedException e) {
-            // We may not be allowed to start a background service either,
-            // probably because onPause is called on an already-paused
-            // application that is beyond the "couple of minutes" cutoff.
-            Log.w(TAG, "ServiceStartNotAllowedException: " + e);
+            startForegroundService(intent);
+        } catch (ForegroundServiceStartNotAllowedException denied) {
+            // A running saver may still accept a regular request. The caller handles rejection.
+            Log.w(TAG, "Trying background document saver", denied);
+            startService(intent);
         }
     }
 

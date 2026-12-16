@@ -248,3 +248,16 @@ For significant changes, select tests based on the affected behavior.
 | Upstream update | Baseline diff, focused and relevant upstream tests | Complete Android regression matrix |
 
 An agent without a connected tablet can complete source inspection, automated tests and CI, then report the remaining device checks clearly. Do not substitute assumptions for device results. Avoid declaring a preview stable until the corresponding checks have actually been run.
+
+### Locked launch and document recovery
+
+Run `bash flow/test-input.sh` with a JDK on PATH. This includes a host JVM test of
+`DocumentSaverStartup`. A denied or unresolved warm-up must remain retryable.
+Only a successful start suppresses further warm-ups for that activity.
+
+On an authorized test device with no unsaved work, launch from a locked screen
+with `adb shell am start -n io.github.oanderso.kritaflow.debug/org.krita.android.MainActivity`.
+Check the crash buffer for service exceptions. Unlock manually and verify resume
+starts the saver if deferred. Draw in a new document, background and resume,
+then save and reopen it. Verify recovery separately with a disposable document.
+A rejected save request logs a warning and does not establish that the file was saved.
