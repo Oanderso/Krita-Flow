@@ -8,7 +8,6 @@
 #include <QStatusBar>
 #include <QMdiArea>
 #include <QTabBar>
-#include <QChildEvent>
 #include "KisViewManager.h"
 #include "KisDocument.h"
 #include "kis_canvas_resource_provider.h"
@@ -56,6 +55,8 @@ class FlowWorkspace final : public QObject
     FlowMode mode;
     bool applying = false;
     bool compact = false;
+    bool checkPending = false;
+    unsigned transition = 0;
     QList<QPointer<QWidget>> hiddenTabs;
     double maximum = 1000;
     QTimer refresh;
@@ -141,7 +142,7 @@ class FlowWorkspace final : public QObject
             add("file_save",i18n("Save"));
             add("file_save_as",i18n("Save As"));
             add("file_close",i18n("Close"));
-            add("view_show_canvas_only",i18n("Classic"));
+            add("flow_swap_workspace",i18n("Classic"));
         } else {
             add("KritaShape/KisToolBrush",i18n("Brush"));
             add("KritaFill/KisToolFill",i18n("Fill"));
@@ -265,13 +266,34 @@ class FlowWorkspace final : public QObject
         }
     }
 
+    void hideClassic()
+    {
+        for (auto *w : win->findChildren<QWidget*>(QString(),Qt::FindDirectChildrenOnly)) suppress(w);
+        for (auto *area : win->findChildren<QMdiArea*>()) {
+            area->installEventFilter(this);
+            for (auto *tab : area->findChildren<QTabBar*>(QString(),Qt::FindDirectChildrenOnly)) suppress(tab);
+        }
+    }
+
+    // Qt can finish restoring docks or create a new tab bar after Show.
+    // Never let a queued check hide Classic after a subsequent swap.
+    void scheduleCheck()
+    {
+        if (checkPending) return;
+        checkPending = true;
+        QTimer::singleShot(0,this,[this] {
+            checkPending = false;
+            if (compact && canvas->isChecked()) hideClassic();
+        });
+    }
+
     void updateMode()
     {
         closePanel();
         compact = manager->document() && flowProfile() && canvas->isChecked();
         if (compact) {
-            for (auto *w : win->findChildren<QWidget*>(QString(),Qt::FindDirectChildrenOnly)) suppress(w);
-            for (auto *tab : win->findChildren<QTabBar*>()) suppress(tab);
+            hideClassic();
+            scheduleCheck();
         } else {
             const auto tabs = hiddenTabs;
             hiddenTabs.clear();
@@ -287,16 +309,32 @@ class FlowWorkspace final : public QObject
         } else refresh.stop();
     }
 
-    void applyMode()
+    void applyMode(bool retry = true)
     {
+        const unsigned request = ++transition;
         closePanel();
+        // Release the outgoing UI before Qt restores the incoming layout.
+        const bool repaint = win->updatesEnabled();
+        if (repaint) win->setUpdatesEnabled(false);
+        compact = false;
+        for (auto *f : {left,right,rail}) f->hide();
         applying = true;
         canvas->setChecked(mode.canvasOnly());
         applying = false;
         // Native Android can reject a transition while a toolbar is expanded.
-        if (canvas->isChecked() != mode.canvasOnly())
+        if (canvas->isChecked() != mode.canvasOnly()) {
+            const FlowMode target = mode;
             mode = {canvas->isChecked() ? FlowMode::Flow : FlowMode::Classic, false};
+            if (retry && flowProfile() && manager->document()) {
+                QTimer::singleShot(0,this,[this,request,target] {
+                    if (request != transition || !flowProfile() || !manager->document()) return;
+                    mode = target;
+                    applyMode(false);
+                });
+            }
+        }
         updateMode();
+        if (repaint) win->setUpdatesEnabled(true);
     }
 
     void documentChanged()
@@ -314,12 +352,9 @@ class FlowWorkspace final : public QObject
     bool eventFilter(QObject *obj,QEvent *e) override
     {
         if (compact && canvas->isChecked()) {
-            if (obj==win && e->type()==QEvent::ChildPolished) {
-                auto *child = static_cast<QChildEvent*>(e)->child();
-                if (auto *w = qobject_cast<QWidget*>(child)) suppress(w);
-            }
-            if (e->type()==QEvent::Show && obj!=win) {
-                if (auto *w = qobject_cast<QWidget*>(obj)) suppress(w);
+            if (e->type()==QEvent::ChildPolished || e->type()==QEvent::LayoutRequest ||
+                e->type()==QEvent::ShowToParent || e->type()==QEvent::Show) {
+                scheduleCheck();
             }
         }
         if (obj==win && e->type()==QEvent::Resize) place();
@@ -474,7 +509,8 @@ public:
         });
         connect(canvas,&QAction::toggled,this,[this](bool) {
             if (applying) return;
-            mode = {canvas->isChecked() ? FlowMode::Flow : FlowMode::Classic, false};
+            ++transition;
+            mode.setCanvasOnly(canvas->isChecked());
             updateMode();
         });
         connect(manager,&KisViewManager::viewChanged,this,[this] {

@@ -1637,7 +1637,8 @@ void KisViewManager::showHideScrollbars()
     KisConfig cfg(true);
     bool toggled = actionCollection()->action("view_show_canvas_only")->isChecked();
 
-    if ( (toggled && cfg.hideScrollbarsFullscreen()) || (!toggled && cfg.hideScrollbars()) ) {
+    const bool flowCanvas = mainWindow() && mainWindow()->property("flowCanvasSession").toBool();
+    if ( (toggled && (flowCanvas || cfg.hideScrollbarsFullscreen())) || (!toggled && cfg.hideScrollbars()) ) {
         d->currentImageView->canvasController()->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         d->currentImageView->canvasController()->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     } else {

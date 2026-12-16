@@ -27,6 +27,15 @@ int main()
         assert(!mode.canvasOnly());
         mode.swapWorkspace();
     }
+    mode.setCanvasOnly(false);
+    assert(!mode.showFlow() && !mode.canvasOnly());
+    mode.setCanvasOnly(true);
+    assert(mode.bare && !mode.showFlow() && mode.canvasOnly());
+    mode.toggleControls();
+    assert(!mode.canvasOnly());
+    mode.setCanvasOnly(true);
+    mode.swapWorkspace();
+    assert(mode.showFlow() && !mode.bare);
     using Axis = FlowBrushGesture::Axis;
     FlowBrushGesture gesture;
     gesture.begin(20, .5, 1000);
