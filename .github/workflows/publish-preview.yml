@@ -41,17 +41,38 @@ jobs:
             printf 'Expected exactly one APK, found %d\n' "${#apks[@]}" >&2
             exit 1
           fi
+          if [[ ! -f release-artifact/flow-signing.txt ]]; then
+            echo "::warning::Test APK only. Configure persistent signing before publishing updates."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r signer version < release-artifact/flow-signing.txt
+          [[ "$signer" =~ ^[[:xdigit:]]{64}$ && "$version" =~ ^[0-9]+$ ]]
+          echo "publish=true" >> "$GITHUB_OUTPUT"
           cp "${apks[0]}" Krita-Flow-arm64-preview.apk
           sha256sum Krita-Flow-arm64-preview.apk > Krita-Flow-arm64-preview.apk.sha256
           printf 'sha=%s\n' "${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
 
       - name: Update Latest Preview release
+        if: steps.apk.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BUILT_SHA: ${{ steps.apk.outputs.sha }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         shell: bash
         run: |
+          read -r signer version < release-artifact/flow-signing.txt
+          notes_before=""
+          tags=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -Fxq preview <<< "$tags"; then
+            notes_before=$(gh release view preview --json body --jq .body)
+          fi
+          previous=$(sed -n 's/^Signing SHA256: //p' <<< "$notes_before")
+          previous_version=$(sed -n 's/^Version code: //p' <<< "$notes_before")
+          if [[ -n "$previous" ]]; then
+            [[ "$previous" == "$signer" ]] || { echo "Signer changed. Keeping previous release."; exit 1; }
+            [[ "$previous_version" =~ ^[0-9]+$ && "$version" -gt "$previous_version" ]] || exit 1
+          fi
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git tag -f preview "$BUILT_SHA"
@@ -61,6 +82,7 @@ jobs:
             'Automated ARM64 Android preview build of Krita Flow.' \
             "Source commit: $BUILT_SHA" \
             "Build: $RUN_URL")
+          notes+=$(printf '\nSigning SHA256: %s\nVersion code: %s' "$signer" "$version")
 
           if gh release view preview >/dev/null 2>&1; then
             gh release edit preview --title 'Krita Flow — Latest Preview' --notes "$notes" --prerelease

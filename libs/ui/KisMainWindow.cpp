@@ -1279,7 +1279,16 @@ KisView* KisMainWindow::addViewAndNotifyLoadingCompleted(KisDocument *document,
     // sorta exit fullscreen, adding black bars at the top and bottom. Just
     // opening a document seems to work fine on these devices though, it delays
     // for a moment then displays fine, so just skip this there I guess.
-    if (!KisAndroidUtils::looksLikeXiaomiDevice()) {
+    if (property("flowProfileActive").toBool() || KisAndroidUtils::looksLikeXiaomiDevice()) {
+        // Keep the new surface alive across the initial workspace layout.
+        const QPointer<QWidget> openedCanvas = d->viewManager->canvas();
+        QTimer::singleShot(100, this, [this,openedCanvas] {
+            if (openedCanvas && openedCanvas.data() == d->viewManager->canvas()) {
+                openedCanvas->update();
+                update();
+            }
+        });
+    } else {
         slotFlashWindowHack();
     }
 #endif

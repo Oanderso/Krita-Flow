@@ -29,12 +29,7 @@ Actions → **Android arm64 preview** → Run workflow. The first import workflo
 
 ### Signing
 
-Without repository Actions secrets, the build uses a disposable Android debug signing key. Consecutive builds may therefore require uninstalling the prior preview. To enable seamless updates, configure these four repository Actions secrets using a private keystore:
-
-- `FLOW_KEYSTORE_BASE64`
-- `FLOW_KEYSTORE_PASSWORD`
-- `FLOW_KEY_ALIAS`
-- `FLOW_KEY_PASSWORD`
+Run [setup-updates.py](flow/setup-updates.py) once on a trusted PC with Python 3, Java keytool and an authenticated GitHub CLI. Back up the private .krita-flow-signing folder in your home directory. See the [signing guide](flow/BUILD_AND_TEST.md#3-package-identity-and-signing). Disposable builds remain available as test artifacts only. Export drawings and settings before migrating from older, differently signed previews.
 
 The workflow signs the APK with that key and verifies its signature. Keep a backup of the keystore and never commit it to this public repository. Preview version codes use the workflow run number when provided. Verify that the resulting version code is suitable for an existing install when switching build paths. Install/update the same package ID with the same signer. APK signing does not affect the artwork format.
 

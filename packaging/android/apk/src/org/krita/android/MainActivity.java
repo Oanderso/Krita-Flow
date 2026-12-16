@@ -269,7 +269,9 @@ public class MainActivity extends QtActivity {
     }
 
     private static boolean containsXiaomi(String s) {
-        return s != null && s.toLowerCase().contains("xiaomi");
+        if (s == null) return false;
+        String name = s.toLowerCase(java.util.Locale.ROOT);
+        return name.contains("xiaomi") || name.contains("poco") || name.contains("redmi");
     }
 
     public ApplicationExitInfo getLastApplicationExitInfo() {

@@ -109,7 +109,18 @@ Official upstream reference: [Building Krita for Android](https://docs.krita.org
 
 The base application ID is `io.github.oanderso.kritaflow`. The debug build variant adds `.debug`. The nightly variant adds `.next`. The Gradle namespace and Java/JNI packages remain under `org.krita` to match Qt deployment and native class/symbol resolution. The Android manifest's document-saving service uses its fully qualified Java class name.
 
-The initial preview can be built without a private signing key. In that case the workflow simply uses the APK's debug signature and verifies it. A new runner can generate a different debug certificate, so do not assume consecutive builds will update each other successfully.
+Use Python 3, Java keytool and GitHub CLI on a trusted computer with repository administration access. Run these commands from the checkout.
+
+```sh
+gh auth login
+python flow/setup-updates.py
+```
+
+This creates a private PKCS12 key in ~/.krita-flow-signing and sets the four repository secrets over GitHub CLI stdin. Keep both files together in an encrypted backup. The script refuses to overwrite existing signing secrets. If interrupted during upload, finish the missing entries manually using the same key. Once configured it requests the Android workflow. Builds without credentials are for testing only. The publisher checks the signing digest and increasing version against the last signed preview. The first signed release establishes the baseline.
+
+Builds 6 through 8 had different disposable keys. Export drawings, presets and settings before migrating. A new signer cannot replace a differently signed install in place. For subsequent matching releases, opening the new APK should offer Update. Never uninstall as an automated fallback.
+
+For a connected USB debugging device, run `python flow/check-device.py` to check the installed app and collect diagnostics during a manual canvas test. Supply a path to a newer APK to try an in-place update first. The tool never uninstalls or clears app data. Review logs locally before sharing.
 
 For stable updates, configure these four GitHub repository Actions secrets with the same private signing keystore across releases:
 

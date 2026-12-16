@@ -60,6 +60,7 @@ class FlowWorkspace final : public QObject
     QList<QPointer<QWidget>> hiddenTabs;
     double maximum = 1000;
     QTimer refresh;
+    QTimer documentTimer;
 
     QFrame *surface()
     {
@@ -314,8 +315,7 @@ class FlowWorkspace final : public QObject
         const unsigned request = ++transition;
         closePanel();
         // Release the outgoing UI before Qt restores the incoming layout.
-        const bool repaint = win->updatesEnabled();
-        if (repaint) win->setUpdatesEnabled(false);
+        // Keep the Android surface painting while the GL canvas initializes.
         compact = false;
         for (auto *f : {left,right,rail}) f->hide();
         applying = true;
@@ -334,7 +334,11 @@ class FlowWorkspace final : public QObject
             }
         }
         updateMode();
-        if (repaint) win->setUpdatesEnabled(true);
+        win->update();
+        QTimer::singleShot(0,this,[this,request] {
+            if (request != transition || !manager->document()) return;
+            if (auto *canvasWidget = manager->canvas()) canvasWidget->update();
+        });
     }
 
     void documentChanged()
@@ -352,7 +356,7 @@ class FlowWorkspace final : public QObject
     bool eventFilter(QObject *obj,QEvent *e) override
     {
         if (compact && canvas->isChecked()) {
-            if (e->type()==QEvent::ChildPolished || e->type()==QEvent::LayoutRequest ||
+            if (e->type()==QEvent::ChildPolished ||
                 e->type()==QEvent::ShowToParent || e->type()==QEvent::Show) {
                 scheduleCheck();
             }
@@ -513,9 +517,11 @@ public:
             mode.setCanvasOnly(canvas->isChecked());
             updateMode();
         });
+        win->setProperty("flowProfileActive",flowProfile());
         connect(manager,&KisViewManager::viewChanged,this,[this] {
+            win->setProperty("flowProfileActive",flowProfile());
             closePanel();
-            QTimer::singleShot(0,this,&FlowWorkspace::documentChanged);
+            documentTimer.start();
         });
         connect(KisInputProfileManager::instance(),&KisInputProfileManager::currentProfileChanged,
                 this,[this] {
@@ -525,6 +531,8 @@ public:
                 applyMode();
             } else documentChanged();
         });
-        QTimer::singleShot(0,this,&FlowWorkspace::documentChanged);
+        documentTimer.setSingleShot(true);
+        connect(&documentTimer,&QTimer::timeout,this,&FlowWorkspace::documentChanged);
+        documentTimer.start();
     }
 };

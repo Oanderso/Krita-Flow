@@ -273,6 +273,7 @@ public:
     };
     std::optional<CanvasOnlyOptions> canvasOnlyOptions;
     QPoint canvasOnlyOffsetCompensation;
+    unsigned canvasTransition = 0;
     bool inCanvasOnlyMode{false};
 
     bool blockUntilOperationsFinishedImpl(KisImageSP image, bool force);
@@ -1256,6 +1257,7 @@ void KisViewManager::switchCanvasOnly(bool toggled)
 
     cfg.writeEntry("CanvasOnlyActive", toggled);
     d->inCanvasOnlyMode = toggled;
+    ++d->canvasTransition;
     updateCanvasOnlyActionState();
 
     KisViewManagerPrivate::CanvasOnlyOptions options(cfg);
@@ -1263,6 +1265,8 @@ void KisViewManager::switchCanvasOnly(bool toggled)
     if (toggled) main->setProperty("flowCanvasSession", main->property("flowProfileActive"));
     const bool flowSession = main->property("flowCanvasSession").toBool();
     if (flowSession) {
+        // A Flow workspace change must not recreate the Android window surface.
+        options.hideTitlebarFullscreen = false;
         options.hideStatusbarFullscreen = options.hideDockersFullscreen = true;
         options.hideMenuFullscreen = options.hideToolbarFullscreen = true;
     }
@@ -1448,7 +1452,11 @@ void KisViewManager::switchCanvasOnly(bool toggled)
 
         if (allowedZoomMode) {
             // Defer the pan action until the layout is fully settled in (including the menu bars, etc.).
-            QTimer::singleShot(0, this, [this] () {
+            const auto view = d->currentImageView;
+            const unsigned transition = d->canvasTransition;
+            QTimer::singleShot(0, this, [this,view,transition] () {
+                if (transition != d->canvasTransition || !view || view.data() != d->currentImageView.data()
+                    || !view->canvasController() || !mainWindow()) return;
                 // Compensate by the difference of (after - before) layout.
                 d->canvasOnlyOffsetCompensation = d->currentImageView->mapTo(this->mainWindow(), QPoint()) - d->canvasOnlyOffsetCompensation;
                 d->currentImageView->canvasController()->pan(d->canvasOnlyOffsetCompensation);

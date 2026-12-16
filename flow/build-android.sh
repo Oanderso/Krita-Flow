@@ -42,7 +42,8 @@ shopt -s nullglob
 apks=("$KDECI_WORKDIR_PATH"/krita/_packaging/*.apk)
 (( ${#apks[@]} == 1 )) || { echo "Expected one APK, got ${#apks[@]}"; exit 1; }
 apksigner="$KDECI_ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
-if [[ -n "${FLOW_KEYSTORE_BASE64:-}" ]]; then
+if [[ -n "${FLOW_KEYSTORE_BASE64:-}${FLOW_KEYSTORE_PASSWORD:-}${FLOW_KEY_PASSWORD:-}${FLOW_KEY_ALIAS:-}" ]]; then
+    : "${FLOW_KEYSTORE_BASE64:?}"
     : "${FLOW_KEYSTORE_PASSWORD:?}" "${FLOW_KEY_ALIAS:?}" "${FLOW_KEY_PASSWORD:?}"
     keyfile=$(mktemp)
     trap 'rm -f "$keyfile"' EXIT
@@ -52,4 +53,15 @@ else
     echo 'No persistent signing key configured. This is a disposable debug-signed preview.'
     cp "${apks[0]}" "/out/Krita-Flow-$KDECI_ANDROID_ABI.apk"
 fi
-"$apksigner" verify --verbose --print-certs "/out/Krita-Flow-$KDECI_ANDROID_ABI.apk"
+apk="/out/Krita-Flow-$KDECI_ANDROID_ABI.apk"
+"$apksigner" verify --verbose --print-certs "$apk" | tee /out/certificate.txt
+if [[ -n "${FLOW_BUILD_NUMBER:-}" ]]; then
+    badging=$("$KDECI_ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$apk")
+    expected="package: name='io.github.oanderso.kritaflow.debug' versionCode='$((6000000 + FLOW_BUILD_NUMBER))'"
+    [[ "$badging" == "$expected"* ]] || { echo "Unexpected APK package or version code"; exit 1; }
+    if [[ -n "${FLOW_KEYSTORE_BASE64:-}" ]]; then
+        digest=$(awk '/^Signer #1 certificate SHA-256 digest:/ { print $NF }' /out/certificate.txt)
+        [[ "$digest" =~ ^[[:xdigit:]]{64}$ ]]
+        printf '%s %s\n' "$digest" "$((6000000 + FLOW_BUILD_NUMBER))" > /out/flow-signing.txt
+    fi
+fi
