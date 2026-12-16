@@ -8,6 +8,10 @@
 
 #include "widgets/kis_custom_image_widget.h"
 
+#ifdef Q_OS_ANDROID
+#include "FlowCanvasSizes.h"
+#endif
+
 #include <QMimeData>
 #include <QSlider>
 #include <QApplication>
@@ -154,6 +158,44 @@ KisCustomImageWidget::KisCustomImageWidget(QWidget* parent, qint32 defWidth, qin
     } else {
       radioBackgroundAsProjection->setChecked(true);
     }
+
+#ifdef Q_OS_ANDROID
+    const int pixels = m_widthUnit.indexInListForUi(KoUnit::ListAll);
+    FlowCanvasSizes::setPixelStep(doubleWidth, cmbWidthUnit, pixels);
+    FlowCanvasSizes::setPixelStep(doubleHeight, cmbHeightUnit, pixels);
+
+    auto *ratios = new QComboBox(grpImage);
+    ratios->setModel(new QStandardItemModel(ratios));
+    ratios->addItem(i18n("Custom"));
+    FlowCanvasSizes::addGroup(ratios, i18n("1 MP"), 1000000);
+    FlowCanvasSizes::addGroup(ratios, i18n("1.5 MP"), 1500000);
+    formLayout_3->insertRow(1, i18n("Aspect ratio:"), ratios);
+
+    auto resetRatio = [ratios]() { ratios->setCurrentIndex(0); };
+    for (auto *field : {doubleWidth, doubleHeight}) {
+        connect(field, QOverload<double>::of(&QDoubleSpinBox::valueChanged), ratios, resetRatio);
+    }
+    for (auto *units : {cmbWidthUnit, cmbHeightUnit}) {
+        connect(units, QOverload<int>::of(&QComboBox::currentIndexChanged), ratios, resetRatio);
+    }
+    connect(cmbPredefined, QOverload<int>::of(&QComboBox::activated), ratios, resetRatio);
+    connect(ratios, QOverload<int>::of(&QComboBox::activated), this, [this, ratios, pixels](int index) {
+        const QSize size = ratios->itemData(index).toSize();
+        if (!size.isValid()) return;
+
+        cmbPredefined->setCurrentIndex(0);
+        cmbWidthUnit->setCurrentIndex(pixels);
+        cmbHeightUnit->setCurrentIndex(pixels);
+        widthUnitChanged(pixels);
+        heightUnitChanged(pixels);
+        doubleWidth->setValue(size.width());
+        doubleHeight->setValue(size.height());
+        // Refresh even if a rounded unit conversion already displayed the requested value.
+        widthChanged(doubleWidth->value());
+        heightChanged(doubleHeight->value());
+        ratios->setCurrentIndex(index);
+    });
+#endif
 
     fillPredefined();
     switchPortraitLandscape();

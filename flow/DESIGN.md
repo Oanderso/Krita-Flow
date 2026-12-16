@@ -382,3 +382,11 @@ When advancing to a newer upstream Krita version, compare the source snapshot an
 The one-time import script skips import when the source tree already exists. Normal upstream upgrades need a separate reviewed update strategy. Do not treat that script as an automatic upgrade tool.
 
 Before marking a feature complete, record what was actually validated. Use the [build and regression testing reference](BUILD_AND_TEST.md) to distinguish calculation tests, compiled APKs, installation and physical-device acceptance.
+
+### Android canvas dimensions
+
+The New Image widget uses `libs/ui/widgets/FlowCanvasSizes.h` to set 64 px
+steps on the pixel spin boxes and populate a separate aspect ratio dropdown.
+Sizes use integer multiples of the displayed ratio near 1,000,000 or 1,500,000
+pixels. The step is relative to the current value. Manual edits are unrestricted
+and return the dropdown to Custom. Existing document presets remain separate.

@@ -261,3 +261,17 @@ Check the crash buffer for service exceptions. Unlock manually and verify resume
 starts the saver if deferred. Draw in a new document, background and resume,
 then save and reopen it. Verify recovery separately with a disposable document.
 A rejected save request logs a warning and does not establish that the file was saved.
+
+### Android New Image controls
+
+With Qt 5 development headers installed, run the widget checks from the repository root.
+
+```sh
+c++ -std=c++17 -fPIC flow/test-canvas-sizes.cpp $(pkg-config --cflags --libs Qt5Widgets) -o /tmp/flow-canvas-test
+QT_QPA_PLATFORM=offscreen /tmp/flow-canvas-test
+```
+
+On Android select portrait and landscape sizes in both groups. Confirm that the
+resolution stays unchanged, that both dimensions switch to pixels and that
+Create uses the displayed dimensions. Test Up and Down on each field after a
+manual edit, then switch to physical units and check the normal step.
