@@ -40,7 +40,8 @@ KisTouchGestureAction::KisTouchGestureAction()
     shortcuts.insert(i18n("Freehand Selection Tool"), KisToolSelectContiguous);
     shortcuts.insert(i18n("Activate Move Tool"), KisToolMove);
     shortcuts.insert(i18n("Activate Transform Tool"), KisToolTransform);
-    shortcuts.insert(i18n("Adjust brush size horizontally or opacity vertically"), FlowAdjustBrush);
+    shortcuts.insert(i18n("Adjust brush opacity horizontally or size vertically"), FlowAdjustBrush);
+    shortcuts.insert(i18n("Toggle Flow controls"), FlowHideControls);
     setShortcutIndexes(shortcuts);
 }
 
@@ -117,6 +118,13 @@ void KisTouchGestureAction::end(QEvent *event)
     case KisToolTransform:
         actionName = QStringLiteral("KisToolTransform");
         break;
+    case FlowHideControls:
+#ifdef Q_OS_ANDROID
+        actionName = QStringLiteral("flow_hide_controls");
+#else
+        actionName = QStringLiteral("view_show_canvas_only");
+#endif
+        break;
     case FlowAdjustBrush:
         break;
     case ToggleEraserPreset:
@@ -162,13 +170,13 @@ void KisTouchGestureAction::inputEvent(QEvent *event)
     auto *resources = view->canvasResourceProvider();
     switch (m_flowGesture.update(delta.x(), delta.y())) {
     case FlowBrushGesture::Axis::Size: {
-        const qreal size = m_flowGesture.size(delta.x());
+        const qreal size = m_flowGesture.size(delta.y());
         resources->setSize(size);
         view->showFloatingMessage(i18n("Brush size: %1 px", QString::number(size, 'f', 1)), QIcon(), 750, KisFloatingMessage::Low);
         break;
     }
     case FlowBrushGesture::Axis::Opacity: {
-        const qreal opacity = m_flowGesture.opacity(delta.y());
+        const qreal opacity = m_flowGesture.opacity(delta.x());
         resources->setOpacity(opacity);
         view->showFloatingMessage(i18n("Brush opacity: %1%", qRound(opacity * 100.0)), QIcon(), 750, KisFloatingMessage::Low);
         break;

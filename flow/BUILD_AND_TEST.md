@@ -174,7 +174,7 @@ Useful source inspection:
 ```bash
 git diff 6b16798901f00c3ee7691bfb4be5a215ef09e40d HEAD -- libs/ui/input
 git diff --no-index krita/data/input/kritadefault.profile krita/data/input/kritaflow.profile
-rg -n 'FlowAdjustBrush|FlowQuickTools|toggleFlowEraser' libs krita packaging
+rg -n 'FlowAdjustBrush|FlowWorkspace|toggleFlowEraser' libs krita packaging
 ```
 
 Do not conflate upstream tests with the standalone Flow test or assume the full upstream suite ran as part of the current preview workflow. The native build explicitly disables building tests.
@@ -196,8 +196,8 @@ Use a disposable test artwork. Keep existing user artwork and settings out of de
 | Undo/redo | Two-finger tap then three-finger tap across several distinct edits | Exactly one expected undo or redo per recognized tap |
 | Tap/drag isolation | Stagger finger contacts, vary tap length, make an almost-stationary three-finger gesture | No unintended undo/redo during adjustment and no accidental stroke |
 | Navigation | Two-finger pinch, pan and rotation, then draw | Native view transform behaves consistently, no unintended mark |
-| Brush size | Three-finger drag left/right at several brush sizes | Right increases, left decreases, bounds respected, opacity unchanged |
-| Brush opacity | Three-finger drag up/down at various opacity values | Up increases, down decreases, remains in 0–100%, diameter unchanged |
+| Brush size | Three-finger drag up/down at several brush sizes | Up increases, down decreases, bounds respected, opacity unchanged |
+| Brush opacity | Three-finger drag left/right at various opacity values | Right increases, left decreases, remains in 0–100%, diameter unchanged |
 | Gesture isolation | Start diagonally, then move horizontally or vertically; change direction mid-gesture | Axis only locks after a clear direction and remains fixed |
 | Gesture cancellation | Lift one finger early, add fourth finger, swap contacts, leave canvas, system interrupts | Gesture ends cleanly, no runaway brush change or unrelated action |
 | Gesture continuity | Repeat drag after changing brush preset, switch documents and try again | Each gesture starts from the active brush settings and active document |
@@ -213,7 +213,9 @@ Use a disposable test artwork. Keep existing user artwork and settings out of de
 | Layer operations | Add, delete, reorder, duplicate, rename, lock, change opacity/blending and undo | Native layer model and undo remain valid |
 | Color state | Pick sample with gesture, choose color through existing selector, paint with pen | Foreground color shared by brush, selector and eyedropper |
 | Layout | Portrait, landscape, interface scaling, split screen, DeX and small windows | Core tools accessible, no clipped essential controls or unusable canvas |
-| Workspace | Hide/show quick toolbar, canvas-only mode, restore workspace, restart | Existing advanced UI remains reachable and state restoration works |
+| Workspace | Four fingers twice, five fingers twice from each mode | Classic menus and saved dock layout return. Canvas-only restores the previous mode |
+| Rail | Drag grip, rotate, restart | Grip remains reachable and sliders follow gesture values |
+| Panels | Tap outside each popup with pen and finger | Popup closes without a mark and Classic dockers still work |
 | External controls | Keyboard shortcuts, mouse and touchpad | Native actions remain synchronized with toolbar and drawing |
 | Storage | Create/save/open .kra file, import common file, background/resume app, reopen | Valid saved files; document saver/auto-recovery and file intents remain functional |
 | Stability | Multiple documents, repeat switching, change presets and rotate while no gesture is active | No crashes, incorrect active-view changes or stale state |

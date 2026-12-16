@@ -13,6 +13,7 @@ assert p['General']['name'] == 'Krita Flow'
 assert p['General']['version'] == '6'
 a = set(p['Touch Gestures'].values())
 assert {'{0;4;[];0;0;2}', '{1;4;[];0;0;3}', '{f;4;[];0;0;8}'} <= a
+assert {'{2;4;[];0;0;4}', '{10;4;[];0;0;5}'} <= a
 assert '{4;4;[];0;0;b}' in p['Alternate Invocation'].values()
 assert '{0;4;[];0;0;7}' in p['Zoom and Rotate Canvas'].values()
 print('Brush gesture calculations and input profile bindings passed')

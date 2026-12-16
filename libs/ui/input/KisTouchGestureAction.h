@@ -31,6 +31,7 @@ public:
         KisToolTransform,
         ToggleEraserPreset,
         FlowAdjustBrush,
+        FlowHideControls,
     };
 
     KisTouchGestureAction();

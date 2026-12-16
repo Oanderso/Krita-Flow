@@ -23,20 +23,20 @@ public:
     {
         if (m_axis == Axis::None && std::max(std::abs(dx), std::abs(dy)) >= 12.0) {
             // Require a dominant axis before committing to either brush property.
-            if (std::abs(dx) > std::abs(dy) * 1.25) m_axis = Axis::Size;
-            else if (std::abs(dy) > std::abs(dx) * 1.25) m_axis = Axis::Opacity;
+            if (std::abs(dx) > std::abs(dy) * 1.25) m_axis = Axis::Opacity;
+            else if (std::abs(dy) > std::abs(dx) * 1.25) m_axis = Axis::Size;
         }
         return m_axis;
     }
 
-    double size(double dx) const
+    double size(double dy) const
     {
-        return std::clamp(m_size * std::exp2(dx / 120.0), 0.01, m_maxSize);
+        return std::clamp(m_size * std::exp2(-dy / 120.0), 0.01, m_maxSize);
     }
 
-    double opacity(double dy) const
+    double opacity(double dx) const
     {
-        return std::clamp(m_opacity - dy / 300.0, 0.0, 1.0);
+        return std::clamp(m_opacity + dx / 300.0, 0.0, 1.0);
     }
 
 private:

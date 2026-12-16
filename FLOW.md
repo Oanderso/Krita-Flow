@@ -13,13 +13,15 @@ An independent Android-focused fork of KDE Krita. The first milestone is based o
 - A separate Android application ID, `io.github.oanderso.kritaflow.debug` for debug previews, allows side-by-side installation with the official app.
 - A dedicated default Android Canvas Input profile, **Krita Flow**. Desktop shortcuts remain available and users can return to Krita Default in Settings.
 - Two-finger tap undo, three-finger tap redo, one-finger hold merged-color sampling and two-finger canvas navigation reuse Krita's existing recognizer.
-- Three-finger horizontal drag changes brush diameter (right increases); vertical drag changes brush opacity (up increases). After a small threshold, the axis locks until release. Settings are clamped and shown via Krita's floating messages.
+- Drag three fingers right to raise opacity or left to lower it. Drag up to enlarge the brush or down to shrink it. The first dominant axis locks until release.
 - Finger painting defaults to off on Android. It can be enabled in Krita's general touch settings for penless devices.
-- The right-side Flow Quick Tools toolbar includes one-tap access to the native color selector, layers and brush preset dockers, common tools, eraser, undo and redo. It can be hidden in the toolbar menu. Existing desktop UI remains available.
+- Tap the canvas with four fingers to switch between Flow and the full Classic Krita workspace. Five fingers hide the controls and restore the previous mode on the next tap.
+- Drag the grip above Size and Opacity to move both sliders together. The position persists across launches.
+- Tap Brush, Tools, Layers or the foreground swatch at upper right. Tap outside to dismiss. File also offers Classic mode.
 - Larger default layer thumbnails, visibility toggles and layer controls on Android.
 - Android stylus barrel-button presses toggle Krita's eraser mode through either native stylus button events or the F21 key path used by some OPPO/OnePlus pens. Input-device haptic feedback is adjustable from 0–100% in Tablet Settings and never falls back to vibrating the tablet body.
 
-The toolbar is a first pass using the existing dockers. A floating color panel, reworked layer panel with swipe actions, persistent independent eraser preset, configurable gesture sensitivity and full tablet-centric workspace are still planned. Device-specific timing and pen events need real hardware testing.
+The floating panels use the native Krita controls. Layer swipe actions and configurable gesture sensitivity remain planned. Test gesture timing and stylus events on hardware.
 
 ## APK builds
 

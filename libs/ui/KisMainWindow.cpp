@@ -8,6 +8,9 @@
 */
 
 #include "KisMainWindow.h"
+#ifdef Q_OS_ANDROID
+#include "FlowWorkspace.h"
+#endif
 
 #include <KoConfig.h>
 
@@ -678,52 +681,7 @@ KisMainWindow::KisMainWindow(QUuid uuid)
     }
 
 #ifdef Q_OS_ANDROID
-    // Use the existing Krita actions and dockers, so tool state and document
-    // edits remain synchronized with the desktop UI and keyboard shortcuts.
-    auto *flowToolbar = new KisToolBar(QStringLiteral("FlowQuickTools"), this, false);
-    flowToolbar->setWindowTitle(i18n("Flow Quick Tools"));
-    flowToolbar->setAllowedAreas(Qt::LeftToolBarArea | Qt::RightToolBarArea);
-    flowToolbar->setIconSize(QSize(30, 30));
-    flowToolbar->setMovable(false);
-    flowToolbar->setFloatable(false);
-    flowToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    addToolBar(Qt::RightToolBarArea, flowToolbar);
-
-    auto addDockerButton = [this, flowToolbar](const QString &id, const QString &label, const QString &icon) {
-        if (auto *docker = dockWidget(id)) {
-            auto *button = new QToolButton(flowToolbar);
-            button->setText(label);
-            button->setToolTip(label);
-            button->setAccessibleName(label);
-            button->setIcon(KisIconUtils::loadIcon(icon));
-            button->setIconSize(QSize(30, 30));
-            button->setMinimumSize(48, 48);
-            button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-            button->setCheckable(true);
-            button->setChecked(!docker->isHidden());
-            connect(button, &QToolButton::clicked, docker, &QDockWidget::setVisible);
-            connect(docker, &QDockWidget::visibilityChanged, button, &QToolButton::setChecked);
-            flowToolbar->addWidget(button);
-        }
-    };
-    addDockerButton(QStringLiteral("ColorSelectorNg"), i18n("Color"), QStringLiteral("extended_color_selector"));
-    addDockerButton(QStringLiteral("KisLayerBox"), i18n("Layers"), QStringLiteral("visible"));
-    addDockerButton(QStringLiteral("PresetDocker"), i18n("Brushes"), QStringLiteral("paintop_settings_01"));
-    flowToolbar->addSeparator();
-
-    for (const QString &name : {QStringLiteral("KritaShape/KisToolBrush"),
-                                QStringLiteral("erase_action"),
-                                QStringLiteral("KritaSelected/KisToolColorSampler"),
-                                QStringLiteral("KisToolSelectOutline"),
-                                QStringLiteral("KisToolTransform"),
-                                QStringLiteral("edit_undo"),
-                                QStringLiteral("edit_redo")}) {
-        if (auto *action = actionCollection()->action(name)) {
-            flowToolbar->addAction(action);
-            if (auto *button = flowToolbar->widgetForAction(action)) button->setMinimumSize(48, 48);
-        }
-    }
-    toolbarList.append(flowToolbar->toggleViewAction());
+    new FlowWorkspace(this);
 #endif
 
     plugActionList("toolbarlist", toolbarList);

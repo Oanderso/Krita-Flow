@@ -82,17 +82,17 @@ The first Flow source commit and its upstream import were confirmed on the repos
 | Capability | Initial implementation | Validation or remaining work |
 |---|---|---|
 | Two-finger tap undo, three-finger tap redo | Inherited native bindings in Flow profile | Device timing and interaction tests |
-| Four-finger tap canvas-only | Inherited native binding | Device test and UX evaluation |
+| Four / five fingers | Classic toggle / hide and restore controls | Device testing pending |
 | Two-finger pan, zoom, rotate | Inherited native combined canvas action | Device test |
 | Long-touch merged color sampling | Inherited one-finger hold shortcut | Device test |
 | Three-finger brush size/opacity | New native shortcut and calculation class | Math/profile tests passed; full input dispatch and drawing test pending |
 | Pen-only drawing default | Android-only fallback in configuration | Saved settings, penless and palm tests pending |
-| Quick tools | Android-only right-side native toolbar | Build and device/layout testing pending |
+| Quick tools | Android Flow overlay | Build and device/layout testing pending |
 | Layer controls | Larger existing layer thumbnails, visibility controls and buttons | Device/UI testing pending |
-| Color access | Existing ColorSelectorNg docker toggle | Floating picker and current-color swatch planned |
+| Color access | Foreground swatch and floating native selector | Test with non-RGB documents |
 | Pen button | Android generic hover button bridge to native eraser action | Hardware and duplicate-delivery tests pending |
 | APK identity | Separate application ID and labels | APK manifest/install/upgrade validation pending |
-| Full tablet workspace | Planned | Compact layout, panel positioning and advanced settings |
+| Tablet workspace | FlowWorkspace | Verify orientation and restart |
 | Layer swipe/reorder improvements | Planned | Use existing layer model and document commands |
 | Independent drawing/eraser presets or hold behavior | Planned | Current handler toggles existing eraser action only |
 | Gesture settings, custom quick tools | Planned | Current gesture mapping uses input profiles, sensitivity constants are fixed |
@@ -111,7 +111,8 @@ The following table lists all 17 files changed by the first Flow source commit. 
 | [libs/ui/input/KisTouchGestureAction.h](../libs/ui/input/KisTouchGestureAction.h) | Appends `FlowAdjustBrush` enum, adds `inputEvent()` and gesture state | Preserve upstream numeric indexes and reset lifecycle |
 | [libs/ui/input/KisTouchGestureAction.cpp](../libs/ui/input/KisTouchGestureAction.cpp) | Registers Flow action; starts, updates and ends it using active canvas resources; adds null-window guard for existing actions | Uses native matcher and actual `KisCanvasResourceProvider`; other action names unchanged |
 | [libs/ui/kis_config.cc](../libs/ui/kis_config.cc) | Android default `touchPainting()` disabled and `layerThumbnailSize()` 44 | Persist existing overrides; desktop defaults stay auto and 20 |
-| [libs/ui/KisMainWindow.cpp](../libs/ui/KisMainWindow.cpp) | Creates `FlowQuickTools` toolbar in the main-window constructor after XML GUI actions are available | Uses existing actions and docker IDs, Android-only UI and toolbar menu |
+| [libs/ui/KisMainWindow.cpp](../libs/ui/KisMainWindow.cpp) | Creates the Android controller after action setup |
+| [libs/ui/FlowWorkspace.h](../libs/ui/FlowWorkspace.h) | Window-local overlays, native docker ownership, mode transitions and rail position |
 | [libs/ui/kis_node_view_color_scheme.cpp](../libs/ui/kis_node_view_color_scheme.cpp) | Android visibility glyph size 28 and margin 6 | Shared draw and hit-test geometry for layer visibility |
 | [plugins/dockers/layerdocker/LayerBox.cpp](../plugins/dockers/layerdocker/LayerBox.cpp) | Android layer toolbar buttons minimum 40×40, icon 26×26 | Uses existing add/delete/raise/lower/properties/duplicate button widgets and actions |
 | [packaging/android/apk/src/org/krita/android/MainActivity.java](../packaging/android/apk/src/org/krita/android/MainActivity.java) | Overrides `dispatchGenericMotionEvent()` to intercept qualifying pen barrel hover button press/release | Unhandled events continue to existing Qt path, touchpad forwarding remains |
@@ -185,7 +186,8 @@ The action section name establishes the action class. The first number identifie
 |---|---|---|
 | Two-finger tap | Touch Gestures `{0;4;[];0;0;2}` | Upstream undo |
 | Three-finger tap | Touch Gestures `{1;4;[];0;0;3}` | Upstream redo |
-| Four-finger tap | Touch Gestures `{2;4;[];0;0;4}` | Upstream canvas-only |
+| Four-finger tap | Touch Gestures `{2;4;[];0;0;4}` | Classic ↔ Flow via native canvas-only |
+| Five-finger tap | Touch Gestures `{10;4;[];0;0;5}` | Toggle Flow controls via action 16 |
 | One-finger hold | Alternate Invocation `{4;4;[];0;0;b}` | Upstream merged foreground color sampling |
 | Two-finger drag | Zoom and Rotate Canvas `{0;4;[];0;0;7}` | Upstream combined navigation |
 | Three-finger drag | Touch Gestures `{f;4;[];0;0;8}` | New Flow action |
@@ -203,18 +205,18 @@ When adding a shortcut, append action values or otherwise preserve the existing 
 3. It takes the mean of the three point positions as `m_flowOrigin`. It snapshots brush size, opacity and `KisImageConfig(true).maxBrushSize()` into `FlowBrushGesture::begin()`, then marks the gesture active.
 4. On subsequent `TouchUpdate` calls, `inputEvent()` requires exactly three points and excludes point presses/releases. It calculates the new centroid and displacement relative to the origin.
 5. `FlowBrushGesture::update()` selects an axis once the maximum absolute displacement reaches 12 coordinate units and one axis exceeds the other by a factor of 1.25. The axis remains locked until the next begin. A diagonal movement without a dominant axis does not change either setting.
-6. Horizontal motion applies `resources->setSize()`. Vertical motion applies `resources->setOpacity()`. These values belong to the active canvas resource provider, allowing normal brush controls and native brush behavior to remain synchronized.
+6. Horizontal motion applies `resources->setOpacity()`. Vertical motion applies `resources->setSize()`. These values belong to the active canvas resource provider, allowing normal brush controls and native brush behavior to remain synchronized.
 7. The view manager displays a 750 ms low-priority floating message showing the brush setting.
 8. `end()` clears the active flag for the Flow adjustment and returns without triggering an undo/redo or other single-shot action. The next gesture snapshots the then-current settings.
 
 The helper class contains no Qt or document dependency. Its formulas use the original value as the baseline, so each update is absolute relative to the gesture origin. Let `dx` and `dy` be the centroid displacements in Qt canvas-local coordinate units, with positive Y downwards.
 
 ```text
-size    = clamp(initialSize * 2^(dx/120), 0.01, configuredMaximum)
-opacity = clamp(initialOpacity - dy/300, 0.0, 1.0)
+size    = clamp(initialSize * 2^(-dy/120), 0.01, configuredMaximum)
+opacity = clamp(initialOpacity + dx/300, 0.0, 1.0)
 ```
 
-Horizontal movement right increases size. Movement left decreases it. Vertical movement up increases brush opacity and down decreases it. Opacity is in the range 0 to 1 internally. It is independent of layer opacity.
+Right increases opacity and left reduces it. Up increases diameter and down reduces it.
 
 The threshold is applied after the native matcher recognizes a drag. A very short or fast swipe can therefore be ignored. Current code anchors to the centroid at action begin and does not restore baseline values on cancellation. Upstream Android handling can treat cancellation with more than two fingers as a normal end, notably for system gestures on some tablets. Keep this distinction in mind when testing on different firmware.
 
@@ -270,33 +272,11 @@ If expanding support, identify the exact Android event path, extend the existing
 
 Flow's first UI uses native Qt Widgets integrated into `KisMainWindow`. The normal canvas and complete desktop-capability UI remain intact. Flow's current toolbar and layer sizing are initial improvements, not the completed minimal workspace.
 
-### 7.1 Quick toolbar
+### 7.1 Flow workspace
 
-`KisMainWindow::KisMainWindow()` creates `KisToolBar("FlowQuickTools", this, false)` inside `#ifdef Q_OS_ANDROID`, after the XML GUI toolbars and actions have been initialized and before the toolbar action list is plugged into the menu.
+On Android the first document in the Krita Flow profile checks `view_show_canvas_only`. Krita hides its own chrome and restores it when unchecked. Four fingers or File → Classic use that same action. Five fingers trigger `flow_hide_controls`. Track the prior mode in returnClassic so a second five-finger tap restores it. Reset temporary state when closing the last document.
 
-The toolbar is added to the right edge via `addToolBar(Qt::RightToolBarArea, ...)`, allows left/right areas but is currently fixed and non-floating, uses 30×30 icons and a minimum 48×48 size for its quick tool buttons. Its view toggle action is appended to the normal toolbar menu list. The object name is relevant to Qt state restoration.
-
-Docker controls are button widgets with text, tooltip, accessible name, icon and checked state. They call the existing dock's `setVisible()`; `visibilityChanged` reflects state back to the button. A missing docker is skipped.
-
-| Label | Native docker ID | Factory or implementation |
-|---|---|---|
-| Color | `ColorSelectorNg` | `plugins/dockers/advancedcolorselector/colorselectorng.cpp` and selector dock |
-| Layers | `KisLayerBox` | `plugins/dockers/layerdocker/LayerBox.h` |
-| Brushes | `PresetDocker` | `plugins/dockers/presetdocker/presetdocker.cpp` |
-
-Quick tool actions use `actionCollection()->action(name)` and `addAction(action)`. Missing actions are skipped.
-
-| Behavior | Original action name |
-|---|---|
-| Drawing brush | `KritaShape/KisToolBrush` |
-| Eraser | `erase_action` |
-| Eyedropper | `KritaSelected/KisToolColorSampler` |
-| Freehand outline selection | `KisToolSelectOutline` |
-| Transform | `KisToolTransform` |
-| Undo | `edit_undo` |
-| Redo | `edit_redo` |
-
-When adding toolbar actions, reuse the existing action, its enabled state and checked behavior. Verify the action ID against the registry/source for the current upstream version. For custom widgets, follow native Qt parent/child ownership and signal semantics. Test workspace/layout restoration, document close/open, canvas-only mode, portrait, landscape, DeX and split-screen. The current toolbar may take up space or open a dock that resizes the canvas. A future compact overlay should improve canvas stability while respecting touch hit areas.
+Keep overlays outside the saved dock layout. The grip saves normalized coordinates in QSettings on release. Size uses a logarithmic slider, opacity a linear one. User slider actions write to the active canvas resource provider. A 125 ms timer runs while visible to mirror external changes without writing them back.
 
 ### 7.2 Layers
 
@@ -327,13 +307,9 @@ For the future layer panel, start from these upstream components:
 
 Verify the actual model roles and operations at the time of modification. Use the native node model and native actions for visibility, selection, reordering, layer edits and grouping so the legacy panel, undo stack and document are synchronized. A simplified presentation should continue to support groups, masks, filter/vector layers, locking, blending, opacity and advanced properties. Distinguish alpha lock and alpha inheritance. Do not implement destructive merging or automatic grouping as a UI-only shortcut without using the appropriate native operation and undo command.
 
-### 7.3 Color, brushes and future overlays
+### 7.3 Floating panels
 
-The initial Color button toggles the existing advanced selector docker. It does not display the active color as a swatch or create a dismissible overlay. The Brushes button similarly toggles the preset docker.
-
-Relevant native code includes `plugins/dockers/advancedcolorselector/`, `plugins/dockers/presetdocker/`, `libs/ui/kis_canvas_resource_provider.{h,cpp}` and `libs/ui/kis_paintop_box.cc`. Ensure a future color panel reads and writes the same foreground-color resource used by eyedropper, brush tools and keyboard shortcuts. Preserve color-space behavior, history and palettes. Avoid a separate unsynchronized color or brush state.
-
-A suitable next increment is an original compact right-anchored tablet panel with a primary current-color control, dismiss-on-tap behavior and explicit support for outside taps. Use existing selector widgets or native resources, handle focus without creating canvas marks, preserve the underlying canvas view when feasible, and allow escape/recovery with keyboard and navigation controls.
+One panel at a time borrows the widget of KisLayerBox, PresetDocker or ColorSelectorNg. Always return it to its original dock via closePanel on dismissal or view change. Only the temporary action grids should be deleted. The shield consumes outside input through release to avoid an accidental stroke. The swatch reads the active foreground color. Keep actual color editing in the native selector.
 
 ## 8. Configuration and persistent identifiers
 
@@ -345,7 +321,7 @@ A suitable next increment is an original compact right-anchored tablet panel wit
 | `FlowAdjustBrush=15` | Action index | Append future action indexes or use compatible migration |
 | `touchPainting` | Existing saved setting | Default disabled on Android, user overrides stay |
 | `layerThumbnailSize` | Existing saved setting | Default 44 on Android, user overrides stay |
-| `FlowQuickTools` | Toolbar object name | Layout and view menu identity |
+| `Flow/rail` | QSettings QPointF | Normalized slider position |
 | `flowStylusHapticStrength` | Android setting, integer 0–100 | Stylus-button feedback strength; 0 disables feedback, default 50 |
 | `ColorSelectorNg`, `KisLayerBox`, `PresetDocker` | Native docker IDs | Link toolbar controls to existing panels |
 | `io.github.oanderso.kritaflow` | Base Android application ID | Separates fork from official Krita |
