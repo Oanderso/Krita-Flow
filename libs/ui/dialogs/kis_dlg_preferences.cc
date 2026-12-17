@@ -8,6 +8,12 @@
  */
 
 #include "kis_dlg_preferences.h"
+#ifdef Q_OS_ANDROID
+#include <KisVisualColorSelector.h>
+#include <KisColorSelectorConfiguration.h>
+#include <QDialogButtonBox>
+#include <QSettings>
+#endif
 
 #include <config-hdr.h>
 #include <opengl/kis_opengl.h>
@@ -2315,6 +2321,34 @@ DisplaySettingsTab::DisplaySettingsTab(QWidget *parent, const char *name)
     KoColor cb(KoColorSpaceRegistry::instance()->rgb8());
     cb.fromQColor(cfg.canvasBorderColor());
     canvasBorder->setColor(cb);
+#ifdef Q_OS_ANDROID
+    lblCanvasBorderColor->setText(i18n("Workspace background:"));
+    auto *wheel = new QPushButton(i18n("Color Wheel"),this);
+    formLayout_2->insertRow(2, QString(), wheel);
+    connect(wheel, &QPushButton::clicked, this, [this] {
+        QDialog dialog(this);
+        dialog.setWindowTitle(i18n("Workspace background"));
+        auto *layout = new QVBoxLayout(&dialog);
+        auto *selector = new KisVisualColorSelector(&dialog);
+        using C = KisColorSelectorConfiguration;
+        const C config(C::Wheel, C::Slider, C::hsvSH, C::V);
+        selector->slotSetColorSpace(canvasBorder->color().colorSpace());
+        selector->setConfiguration(&config);
+        selector->slotSetColor(canvasBorder->color());
+        selector->setMinimumSize(230,230);
+        layout->addWidget(selector);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+        connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+        connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+        layout->addWidget(buttons);
+        dialog.resize(380,440);
+        if (dialog.exec() == QDialog::Accepted) canvasBorder->setColor(selector->getCurrentColor());
+    });
+    auto *middle = new QCheckBox(i18n("Flow: middle button toggles brush and eraser"),this);
+    middle->setObjectName("flowMiddlePen");
+    middle->setChecked(QSettings().value("Flow/middlePen",true).toBool());
+    formLayout_2->insertRow(3,middle);
+#endif
     hideScrollbars->setChecked(cfg.hideScrollbars());
     chkCurveAntialiasing->setChecked(cfg.antialiasCurves());
     chkSelectionOutlineAntialiasing->setChecked(cfg.antialiasSelectionOutline());
@@ -2375,6 +2409,9 @@ void DisplaySettingsTab::setDefault()
     KoColor cvb(KoColorSpaceRegistry::instance()->rgb8());
     cvb.fromQColor(cfg.canvasBorderColor(true));
     canvasBorder->setColor(cvb);
+#ifdef Q_OS_ANDROID
+    if (auto *middle = findChild<QCheckBox*>("flowMiddlePen")) middle->setChecked(true);
+#endif
     hideScrollbars->setChecked(cfg.hideScrollbars(true));
     chkCurveAntialiasing->setChecked(cfg.antialiasCurves(true));
     chkSelectionOutlineAntialiasing->setChecked(cfg.antialiasSelectionOutline(true));
@@ -3094,6 +3131,10 @@ bool KisDlgPreferences::editPreferences(std::optional<PageDesc>page)
         cfg.setCheckersColor1(m_displaySettings->colorChecks1->color().toQColor());
         cfg.setCheckersColor2(m_displaySettings->colorChecks2->color().toQColor());
         cfg.setCanvasBorderColor(m_displaySettings->canvasBorder->color().toQColor());
+#ifdef Q_OS_ANDROID
+        if (auto *middle = m_displaySettings->findChild<QCheckBox*>("flowMiddlePen"))
+            QSettings().setValue("Flow/middlePen",middle->isChecked());
+#endif
         cfg.setHideScrollbars(m_displaySettings->hideScrollbars->isChecked());
         KoColor c = m_displaySettings->btnSelectionOverlayColor->color();
         c.setOpacity(m_displaySettings->sldSelectionOverlayOpacity->value());

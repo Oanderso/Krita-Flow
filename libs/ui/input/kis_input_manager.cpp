@@ -24,6 +24,12 @@
 #include <kis_config_notifier.h>
 #include <kis_canvas2.h>
 #include <KisViewManager.h>
+#ifdef Q_OS_ANDROID
+#include <kactioncollection.h>
+#include <KisDocument.h>
+#include <KisReferenceImagesLayer.h>
+#include <QAction>
+#endif
 #include <kis_image.h>
 #include <kis_canvas_resource_provider.h>
 #include <kis_favorite_resource_manager.h>
@@ -202,6 +208,25 @@ bool KisInputManager::eventFilter(QObject* object, QEvent* event)
 {
     if (object != d->eventsReceiver) return false;
 
+#ifdef Q_OS_ANDROID
+    auto *view = d->canvas ? d->canvas->viewManager() : nullptr;
+    auto *window = view ? view->mainWindowAsQWidget() : nullptr;
+    if (window && window->property("flowControlsActive").toBool()) {
+        const bool handled = d->flowInput.filter(event, [view] {
+            if (auto *a = view->actionCollection()->action("flow_toggle_pen")) a->trigger();
+        }, [view](QPointF point, bool twice) {
+            if (!view->document() || !view->document()->referenceImagesLayer()) return false;
+            if (!twice && KoToolManager::instance()->activeToolId()=="ToolReferenceImages") return false;
+            auto *a = view->actionCollection()->action("flow_edit_reference");
+            if (!a) return false;
+            a->setProperty("flowDoubleTap",twice);
+            a->setData(point);
+            a->trigger();
+            return a->data().toBool();
+        });
+        if (handled) { event->accept(); return true; }
+    }
+#endif
     if (d->eventEater.eventFilter(object, event)) return false;
 
     if (!d->matcher.hasRunningShortcut()) {

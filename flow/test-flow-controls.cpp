@@ -1,12 +1,56 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "../libs/ui/FlowControls.h"
 #include <QApplication>
+#include "../libs/ui/FlowIcons.h"
+#include "../libs/ui/input/FlowCanvasInput.h"
+#include <QTemporaryDir>
 #include <cassert>
 #include <iostream>
 
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    QTemporaryDir config;
+    assert(config.isValid());
+    QCoreApplication::setOrganizationName("FlowTests");
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,config.path());
+    for (int i=FlowIcons::Brush; i<=FlowIcons::Done; ++i) {
+        auto icon = FlowIcons::icon(static_cast<FlowIcons::Symbol>(i)).pixmap(26,26).toImage();
+        int ink = 0;
+        for (int y=0; y<icon.height(); ++y)
+            for (int x=0; x<icon.width(); ++x)
+                ink += icon.pixelColor(x,y).alpha()>64;
+        assert(ink>35);
+    }
+    FlowCanvasInput input;
+    int presses=0, edits=0;
+    auto send = [&](QEvent::Type type, Qt::MouseButton b, int x) {
+        QMouseEvent e(type,QPointF(x,10),b,type==QEvent::MouseButtonRelease ? Qt::NoButton : b,Qt::NoModifier);
+        return input.filter(&e,[&] { ++presses; },[&](QPointF pt, bool twice) {
+            if (pt.x()>50) return false;
+            if (twice) ++edits;
+            return true;
+        });
+    };
+    assert(send(QEvent::MouseButtonPress,Qt::MiddleButton,10));
+    assert(send(QEvent::MouseButtonPress,Qt::MiddleButton,10));
+    assert(send(QEvent::MouseButtonRelease,Qt::MiddleButton,10));
+    assert(presses==1);
+    assert(send(QEvent::MouseMove,Qt::MiddleButton,10));
+    assert(send(QEvent::MouseMove,Qt::MiddleButton,10));
+    assert(presses==2);
+    assert(send(QEvent::MouseButtonRelease,Qt::MiddleButton,10));
+    QSettings().setValue("Flow/middlePen",false);
+    assert(!send(QEvent::MouseButtonPress,Qt::MiddleButton,10));
+    assert(!send(QEvent::MouseButtonRelease,Qt::MiddleButton,10));
+    assert(send(QEvent::MouseButtonPress,Qt::LeftButton,10));
+    assert(send(QEvent::MouseButtonRelease,Qt::LeftButton,10));
+    assert(send(QEvent::MouseButtonDblClick,Qt::LeftButton,10));
+    assert(send(QEvent::MouseButtonRelease,Qt::LeftButton,10));
+    assert(!send(QEvent::MouseButtonDblClick,Qt::LeftButton,100));
+    assert(edits==1);
+    std::cout << "18 icon renders, middle toggles, pan fallback and reference hit tests passed\n";
     for (const QRect bounds : {QRect(0,8,1200,720), QRect(0,76,290,120), QRect(0,8,0,0)}) {
         const QPoint end = bounds.topLeft() + QPoint(bounds.width(),bounds.height());
         for (auto p : {bounds.topLeft(),bounds.topLeft() + QPoint(bounds.width()/2,bounds.height()/2),end}) {

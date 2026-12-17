@@ -4,6 +4,9 @@
 #include "KisMainWindow.h"
 #include "FlowMode.h"
 #include "FlowControls.h"
+#include "FlowReferences.h"
+#include <QElapsedTimer>
+#include <QApplication>
 #include "dialogs/kis_dlg_preferences.h"
 #include "canvas/kis_canvas2.h"
 #include <KoToolManager.h>
@@ -50,6 +53,13 @@ class FlowWorkspace final : public QObject
     QAction *canvas;
     QFrame *left, *right, *rail, *panel;
     QWidget *shield;
+    QFrame *paletteBar, *editBar;
+    QToolButton *brushButton, *eraserButton, *fillButton;
+    QPointF palettePosition;
+    bool paletteMoved = false;
+    QElapsedTimer penPress;
+    QPointer<QToolButton> lastTool;
+    QElapsedTimer toolTap;
     QToolButton *grip, *fileGrip, *color;
     QSlider *sizeSlider, *opacitySlider;
     QLabel *sizeValue, *opacityValue;
@@ -76,9 +86,9 @@ class FlowWorkspace final : public QObject
         auto *f = new QFrame(win);
         f->setObjectName("FlowSurface");
         f->setStyleSheet(QStringLiteral(
-            "QFrame#FlowSurface { background:#202a30; border:1px solid #48565c; border-radius:14px; }"
-            "QToolButton[flow=true] { color:#f0f5f6; background:transparent; border:0; border-radius:9px; padding:3px; }"
-            "QToolButton[flow=true]:checked,QToolButton[flow=true]:pressed { background:#326961; }"
+            "QFrame#FlowSurface { background:rgba(40,40,40,179); border:none; border-radius:14px; }"
+            "QToolButton[flow=true] { color:#f0f5f6; background:rgba(255,255,255,12); border:1px solid #888; border-radius:8px; padding:3px; }"
+            "QToolButton[flow=true]:checked,QToolButton[flow=true]:pressed { background:#666; border:1px solid white; }"
             "QLabel[flow=true] { color:#f0f5f6; background:transparent; }"));
         f->hide();
         return f;
@@ -195,7 +205,15 @@ class FlowWorkspace final : public QObject
             auto *a = win->actionCollection()->action(QString::fromLatin1(id));
             if (!a) return;
             auto *b = tile(name);
-            b->setIcon(a->icon());
+            if (files) {
+                const QMap<QString,FlowIcons::Symbol> symbols = {
+                    {"file_new",FlowIcons::New},{"file_open",FlowIcons::Open},{"file_close",FlowIcons::Close},
+                    {"file_save",FlowIcons::Save},{"file_save_as",FlowIcons::SaveAs},
+                    {"import_layer_as_paint_layer",FlowIcons::Import},{"options_configure",FlowIcons::Settings},
+                    {"flow_swap_workspace",FlowIcons::Classic}
+                };
+                b->setIcon(FlowIcons::icon(symbols.value(QString::fromLatin1(id),FlowIcons::Open)));
+            } else b->setIcon(a->icon());
             b->setEnabled(a->isEnabled());
             connect(b,&QToolButton::clicked,a,[this,a] {
                 closePanel();
@@ -209,12 +227,16 @@ class FlowWorkspace final : public QObject
             add("file_save",i18n("Save"));
             add("file_save_as",i18n("Save As"));
             add("import_layer_as_paint_layer",i18n("Import Layer"));
-            connect(tile(i18n("Add Reference")), &QToolButton::clicked, this, [this] {
+            auto *referenceTile = tile(i18n("Add Reference"));
+            referenceTile->setIcon(FlowIcons::icon(FlowIcons::Reference));
+            connect(referenceTile, &QToolButton::clicked, this, [this] {
                 closePanel();
                 reference();
             });
             add("options_configure",i18n("Settings"));
-            connect(tile(i18n("Keyboard")), &QToolButton::clicked, this, [this] {
+            auto *keyboardTile = tile(i18n("Keyboard"));
+            keyboardTile->setIcon(FlowIcons::icon(FlowIcons::Keyboard));
+            connect(keyboardTile, &QToolButton::clicked, this, [this] {
                 closePanel();
                 keyboard();
             });
@@ -239,41 +261,85 @@ class FlowWorkspace final : public QObject
             add("krita_filter_perchannel",i18n("RGB Curves"));
             add("split_alpha_into_mask",i18n("Opacity from Alpha"));
             add("krita_filter_colortoalpha",i18n("Color to Alpha"));
-            add("ToolReferenceImages",i18n("References"));
+
         }
         scroll->setMinimumWidth(qMin(win->width()-44, page->sizeHint().width()));
         return scroll;
+    }
+
+    void editReference(KisReferenceImage *ref)
+    {
+        if (!FlowReferences::contains(manager,ref)) return;
+        closePanel();
+        auto *visible = win->actionCollection()->action("view_toggle_reference_images");
+        if (visible && !visible->isChecked()) visible->trigger();
+        FlowReferences::select(manager,ref);
+        if (rail->isHidden()) { mode.bare = false; updateMode(); }
+        editBar->show();
+        place();
+    }
+
+    void openPanel(QToolButton *b, const QString &id)
+    {
+        const bool same = selected == b;
+        closePanel();
+        if (same) return;
+        editBar->hide();
+        if (id == "tools" || id == "files") {
+            content = grid(id == "files");
+        } else if (id == "references") {
+            content = FlowReferences::list(panel,manager,
+                [this](KisReferenceImage *ref) { editReference(ref); },
+                [this] { closePanel(); }, [this] { reference(); });
+        } else {
+            owner = win->dockWidget(id);
+            if (!owner || !owner->widget()) {
+                const auto fallback = id=="PresetDocker" ? "show_brush_presets" : "show_tool_options";
+                if (id=="PresetDocker" || id=="sharedtooldocker")
+                    if (auto *a = win->actionCollection()->action(fallback)) a->trigger();
+                b->setChecked(false);
+                return;
+            }
+            content = owner->widget();
+            content->setParent(panel);
+        }
+        selected = b;
+        b->setChecked(true);
+        body->addWidget(content);
+        content->show();
+        shield->show();
+        panel->show();
+        place();
     }
 
     void menu(QToolButton *b, const QString &id)
     {
         b->setCheckable(true);
         connect(b,&QToolButton::clicked,this,[this,b,id] {
-            bool same = selected == b;
-            closePanel();
-            if (same) return;
-            if (id == "tools" || id == "files") {
-                content = grid(id == "files");
-            } else {
-                if (id == "PresetDocker") {
-                    KoToolManager::instance()->switchToolRequested("KritaShape/KisToolBrush");
-                }
-                owner = win->dockWidget(id);
-                if (!owner || !owner->widget()) {
-                    b->setChecked(false);
-                    return;
-                }
-                content = owner->widget();
-                content->setParent(panel);
-            }
-            selected = b;
-            b->setChecked(true);
-            body->addWidget(content);
-            content->show();
-            shield->show();
-            panel->show();
-            place();
+            lastTool.clear();
+            openPanel(b,id);
         });
+    }
+
+    void toolTapAction(QToolButton *b)
+    {
+        const bool twice = lastTool==b && toolTap.isValid() &&
+                           toolTap.elapsed() <= qMax(500,QApplication::doubleClickInterval());
+        lastTool = b;
+        toolTap.start();
+        editBar->hide();
+        if (selected==b) { closePanel(); lastTool.clear(); return; }
+        closePanel();
+        if (b==fillButton) {
+            KoToolManager::instance()->switchToolRequested("KritaFill/KisToolFill");
+        } else {
+            selectPen(b==eraserButton);
+        }
+        if (twice) {
+            lastTool.clear();
+            openPanel(b,b==fillButton ? "sharedtooldocker" : "PresetDocker");
+        }
+        syncBrush();
     }
 
     QRect travel(QWidget *bar) const
@@ -288,7 +354,13 @@ class FlowWorkspace final : public QObject
         if (rail->isHidden()) return;
         left->adjustSize();
         right->adjustSize();
-        right->move(qMax(0,win->width()-right->width()-10),10);
+        paletteBar->adjustSize();
+        const int paletteX = win->width()-paletteBar->width()-8;
+        const bool wrap = !paletteMoved && paletteX < right->width()+12;
+        const int rightEdge = paletteMoved || wrap ? win->width()-8 : paletteX-6;
+        right->move(qMax(0,rightEdge-right->width()),8);
+        paletteBar->move(paletteMoved ? FlowControls::restore(palettePosition,travel(paletteBar))
+                                      : QPoint(paletteX,wrap ? right->geometry().bottom()+6 : 8));
         auto filePoint = FlowControls::restore(filePosition,travel(left));
         if (QRect(filePoint,left->size()).intersects(right->geometry().adjusted(-5,0,5,5)))
             filePoint.setY(right->geometry().bottom()+6);
@@ -308,6 +380,13 @@ class FlowWorkspace final : public QObject
         }
         rail->move(railPoint);
         rail->raise();
+        if (!editBar->isHidden()) {
+            editBar->adjustSize();
+            editBar->move(qMax(0,(win->width()-editBar->width())/2),
+                          qMax(0,win->height()-editBar->height()-FlowControls::bottom));
+            editBar->raise();
+        }
+        paletteBar->raise();
         if (selected) {
             shield->setGeometry(win->rect());
             shield->raise();
@@ -325,6 +404,7 @@ class FlowWorkspace final : public QObject
             panel->setGeometry(x,y,w,h);
             if (!panel->geometry().intersects(left->geometry())) left->raise();
             panel->raise();
+            if (!panel->geometry().intersects(paletteBar->geometry())) paletteBar->raise();
         } else left->raise();
         right->raise();
     }
@@ -334,6 +414,13 @@ class FlowWorkspace final : public QObject
         if (!manager->document()) return;
         auto *r = manager->canvasResourceProvider();
         if (!r) return;
+        const QString active = KoToolManager::instance()->activeToolId();
+        const bool pen = active=="KritaShape/KisToolBrush";
+        const bool erasing = win->property("flowEraserSlot").toBool();
+        brushButton->setChecked(pen && !erasing);
+        eraserButton->setChecked(pen && erasing);
+        fillButton->setChecked(active=="KritaFill/KisToolFill");
+        if (active!="ToolReferenceImages") editBar->hide();
         double diameter = qBound(0.01,double(r->size()),maximum);
         int opacity = qRound(r->opacity()*100);
         if (!sizeSlider->isSliderDown())
@@ -408,7 +495,9 @@ class FlowWorkspace final : public QObject
             for (const auto &tab : tabs) if (tab) tab->show();
         }
         const bool show = compact && mode.showFlow();
-        for (auto *f : {left,right,rail}) f->setVisible(show);
+        for (auto *f : {left,right,rail,paletteBar}) f->setVisible(show);
+        win->setProperty("flowControlsActive",compact && mode.workspace==FlowMode::Flow);
+        if (!show) editBar->hide();
         if (show) {
             maximum = qMax(1.0,double(KisImageConfig(true).maxBrushSize()));
             syncBrush();
@@ -424,7 +513,7 @@ class FlowWorkspace final : public QObject
         // Release the outgoing UI before Qt restores the incoming layout.
         // Keep the Android surface painting while the GL canvas initializes.
         compact = false;
-        for (auto *f : {left,right,rail}) f->hide();
+        for (auto *f : {left,right,rail,paletteBar}) f->hide();
         applying = true;
         canvas->setChecked(mode.canvasOnly());
         applying = false;
@@ -492,6 +581,29 @@ class FlowWorkspace final : public QObject
             default: break;
             }
         }
+        if (obj==color) {
+            if (e->type()==QEvent::MouseButtonPress) {
+                dragOffset = static_cast<QMouseEvent*>(e)->globalPos()-paletteBar->mapToGlobal(QPoint());
+                dragging = false;
+            }
+            if (e->type()==QEvent::MouseMove && color->isDown()) {
+                auto *mouse = static_cast<QMouseEvent*>(e);
+                const QPoint point = win->mapFromGlobal(mouse->globalPos()-dragOffset);
+                if (!dragging && (point-paletteBar->pos()).manhattanLength()<QApplication::startDragDistance()) return true;
+                dragging = true;
+                paletteMoved = true;
+                closePanel();
+                palettePosition = FlowControls::normalized(point,travel(paletteBar));
+                place();
+                return true;
+            }
+            if (e->type()==QEvent::MouseButtonRelease && dragging) {
+                dragging = false;
+                color->setDown(false);
+                QSettings().setValue("Flow/color",palettePosition);
+                return true;
+            }
+        }
         if (obj==grip || obj==fileGrip) {
             auto *bar = obj==grip ? rail : left;
             auto &saved = obj==grip ? position : filePosition;
@@ -523,8 +635,14 @@ public:
         if (!canvas) return;
         left = surface();
         right = surface();
+        paletteBar = surface();
+        editBar = surface();
+        paletteMoved = QSettings().contains("Flow/color");
+        palettePosition = QSettings().value("Flow/color").toPointF();
         rail = surface();
         panel = surface();
+        panel->setStyleSheet(panel->styleSheet() + QStringLiteral(
+            "QFrame#FlowSurface {background:#282828;border:1px solid #aaa;}"));
         body = new QVBoxLayout(panel);
         shield = new QWidget(win);
         shield->hide();
@@ -556,35 +674,79 @@ public:
         menu(file,"files");
         actionButton(files,"edit_undo");
         actionButton(files,"edit_redo");
-        auto *brush = button(right,i18n("Presets"));
-        tools->addWidget(brush);
-        menu(brush,"PresetDocker");
+        auto top = [this,tools](FlowIcons::Symbol icon, const QString &name) {
+            auto *b = button(right,name);
+            b->setIcon(FlowIcons::icon(icon));
+            b->setToolButtonStyle(Qt::ToolButtonIconOnly);
+            b->setCheckable(true);
+            tools->addWidget(b);
+            return b;
+        };
+        brushButton = top(FlowIcons::Brush,i18n("Brush"));
+        eraserButton = top(FlowIcons::Eraser,i18n("Eraser"));
+        fillButton = top(FlowIcons::Fill,i18n("Fill Tool"));
+        for (auto *b : {brushButton,eraserButton,fillButton})
+            connect(b,&QToolButton::clicked,this,[this,b] { toolTapAction(b); });
+        menu(top(FlowIcons::Tools,i18n("Tools")),"tools");
+        menu(top(FlowIcons::Layers,i18n("Layers")),"KisLayerBox");
+        menu(top(FlowIcons::References,i18n("References")),"references");
+
         auto *toggle = new QAction(i18n("Switch brush and eraser"),win);
         win->actionCollection()->addAction("flow_toggle_pen",toggle);
-        auto *eraser = button(right,i18n("Eraser"));
-        eraser->setToolTip(i18n("Toggle brush and eraser. Use Presets to choose the active tip."));
-        eraser->setCheckable(true);
-        tools->addWidget(eraser);
-        QPointer<QAction> preset = win->actionCollection()->action("eraser_preset_action");
-        if (preset) {
-            eraser->setChecked(preset->isChecked());
-            connect(preset.data(),&QAction::toggled,eraser,&QToolButton::setChecked);
-        }
-        connect(toggle,&QAction::triggered,this,[this,preset] {
+        connect(toggle,&QAction::triggered,this,[this] {
+            // A single barrel press can arrive through Android and Qt.
+            if (penPress.isValid() && penPress.elapsed()<150) return;
+            penPress.start();
+            lastTool.clear();
             closePanel();
-            selectPen(preset ? !preset->isChecked() : !win->property("flowEraserSlot").toBool());
+            editBar->hide();
+            selectPen(!win->property("flowEraserSlot").toBool());
+            syncBrush();
         });
-        connect(eraser,&QToolButton::clicked,toggle,&QAction::trigger);
-        auto *tool = button(right,i18n("Tools"));
-        tools->addWidget(tool);
-        menu(tool,"tools");
-        auto *layers = button(right,i18n("Layers"));
-        tools->addWidget(layers);
-        menu(layers,"KisLayerBox");
-        color = button(right,i18n("Color"));
+
+        auto *editing = bar(editBar);
+        auto *trash = button(editBar,i18n("Delete"));
+        trash->setIcon(FlowIcons::icon(FlowIcons::Trash));
+        trash->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        editing->addWidget(trash);
+        auto *done = button(editBar,i18n("Done"));
+        done->setIcon(FlowIcons::icon(FlowIcons::Done));
+        done->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        editing->addWidget(done);
+        connect(done,&QToolButton::clicked,this,[this] {
+            editBar->hide();
+            selectPen(false);
+        });
+        connect(trash,&QToolButton::clicked,this,[this] {
+            editBar->hide();
+            auto current = FlowReferences::layer(manager);
+            if (!current) return;
+            const auto shapes = current->shapeManager()->selection()->selectedShapes();
+            if (shapes.size()==1)
+                FlowReferences::remove(manager,dynamic_cast<KisReferenceImage*>(shapes.first()));
+        });
+        auto *edit = new QAction(win);
+        win->actionCollection()->addAction("flow_edit_reference",edit);
+        connect(edit,&QAction::triggered,this,[this,edit] {
+            const QPointF point = edit->data().toPointF();
+            edit->setData(false);
+            auto current = FlowReferences::layer(manager);
+            auto *base = manager->canvasBase();
+            auto *visible = win->actionCollection()->action("view_toggle_reference_images");
+            if (!current || !base || (visible && !visible->isChecked())) return;
+            auto pos = base->coordinatesConverter()->widgetToDocument(point);
+            auto *ref = dynamic_cast<KisReferenceImage*>(current->shapeManager()->shapeAt(pos));
+            if (ref && ref->isVisible() && ref->transparency()<1.) {
+                edit->setData(true);
+                if (edit->property("flowDoubleTap").toBool()) editReference(ref);
+            }
+        });
+
+        color = button(paletteBar,i18n("Color Picker"));
         color->setText(QString());
         color->setFixedSize(46,46);
-        tools->addWidget(color);
+        color->installEventFilter(this);
+        bar(paletteBar)->addWidget(color);
         menu(color,"ColorSelectorNg");
 
         auto *stack = new QVBoxLayout(rail);
@@ -644,6 +806,7 @@ public:
         win->setProperty("flowProfileActive",flowProfile());
         connect(manager,&KisViewManager::viewChanged,this,[this] {
             win->setProperty("flowProfileActive",flowProfile());
+            editBar->hide();
             closePanel();
             documentTimer.start();
         });

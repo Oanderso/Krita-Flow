@@ -6,6 +6,9 @@
 
 
 #include <QList>
+#ifdef Q_OS_ANDROID
+#include "FlowCanvasInput.h"
+#endif
 #include <QPointer>
 #include <QEvent>
 #include <QTouchEvent>
@@ -58,6 +61,9 @@ public:
     KisToolInvocationAction *defaultInputAction = 0;
 
     QObject *eventsReceiver = 0;
+#ifdef Q_OS_ANDROID
+    FlowCanvasInput flowInput;
+#endif
     KisSignalCompressor moveEventCompressor;
     QScopedPointer<QEvent> compressedMoveEvent;
     bool testingAcceptCompressedTabletEvents = false;

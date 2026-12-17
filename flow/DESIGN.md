@@ -401,3 +401,20 @@ and a standalone ShortcutSettingsTab with Krita shortcut schemes. Tools exposes
 HSV, per-channel curves, Color to Alpha and Split Alpha into Mask (Opacity from
 Alpha). The native reference decoration moves with the canvas and stays out of
 the exported painting.
+
+### Flow tool bar and references
+
+FlowIcons.h supplies scalable, font-independent marks. The top bar contains
+Brush, Eraser, Fill, Tools, Layers and References. Double taps open the active
+preset chooser or the shared tool options docker. The swatch drags separately
+and saves its normalized position in Flow/color.
+
+FlowCanvasInput.h runs before pan recognition for Android Flow. Flow/middlePen
+defaults to true and can be disabled in Display → Canvas Decorations. Use that
+page's Color Wheel to edit Krita's canvas border without modifying image pixels.
+The Android layer importer can resize the temporary source document to canvas
+dimensions before copying its layers.
+
+FlowReferences.h uses the document reference layer, native shape editing and
+undo commands. A hidden reference saves flow-visible="0" separately from its
+opacity. Other readers that ignore this extension may show a hidden reference.

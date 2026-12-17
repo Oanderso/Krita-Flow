@@ -338,6 +338,7 @@ void KisReferenceImage::saveXml(QDomDocument &document, QDomElement &parentEleme
     element.setAttribute("keepAspectRatio", keepAspectRatio() ? "true" : "false");
     element.setAttribute("transform", SvgUtil::transformToString(transform()));
 
+    if (!isVisible(false)) element.setAttribute("flow-visible", "0");
     element.setAttribute("opacity", KisDomUtils::toString(1.0 - transparency()));
     element.setAttribute("saturation", KisDomUtils::toString(d->saturation));
 
@@ -368,6 +369,7 @@ KisReferenceImage * KisReferenceImage::fromXml(const QDomElement &elem)
 
     qreal opacity = KisDomUtils::toDouble(elem.attribute("opacity", "1"));
     reference->setTransparency(1.0 - opacity);
+    reference->setVisible(elem.attribute("flow-visible", "1") != "0");
 
     qreal saturation = KisDomUtils::toDouble(elem.attribute("saturation", "1"));
     reference->setSaturation(saturation);

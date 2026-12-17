@@ -12,6 +12,8 @@
 #include <QAction>
 #include <QUrl>
 #include <QColorDialog>
+#include <QMessageBox>
+#include <QPushButton>
 
 #include <klocalizedstring.h>
 
@@ -120,12 +122,26 @@ qint32 KisImageManager::importImage(const QUrl &urlArg, const QString &layerType
         return 0;
     }
 
+    bool stretch = false;
+#ifdef Q_OS_ANDROID
+    if (layerType == "KisPaintLayer" && urlArg.isEmpty()) {
+        QMessageBox sizeBox(QMessageBox::Question, i18n("Import Layer"),
+                            i18n("How should the imported image fit the canvas?"),
+                            QMessageBox::Cancel, m_view->mainWindowAsQWidget());
+        auto *actual = sizeBox.addButton(i18n("Actual Size"), QMessageBox::AcceptRole);
+        auto *fill = sizeBox.addButton(i18n("Stretch to Fill"), QMessageBox::ActionRole);
+        sizeBox.setDefaultButton(actual);
+        sizeBox.exec();
+        if (sizeBox.clickedButton() != actual && sizeBox.clickedButton() != fill) return 0;
+        stretch = sizeBox.clickedButton() == fill;
+    }
+#endif
     Q_FOREACH(const QString &path, paths) {
         if (path.endsWith("svg")) {
-            rc += (new KisImportCatcher(path, m_view, "KisShapeLayer"))->numLayersImported();
+            rc += (new KisImportCatcher(path, m_view, "KisShapeLayer", stretch))->numLayersImported();
         }
         else {
-            rc += (new KisImportCatcher(path, m_view, layerType))->numLayersImported();
+            rc += (new KisImportCatcher(path, m_view, layerType, stretch))->numLayersImported();
         }
     }
 

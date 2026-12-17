@@ -30,7 +30,7 @@ class KRITAUI_EXPORT KisImportCatcher : QObject
 
 public:
 
-    KisImportCatcher(const QString &url, KisViewManager* view, const QString &layerType);
+    KisImportCatcher(const QString &url, KisViewManager* view, const QString &layerType, bool stretch = false);
     ~KisImportCatcher() override;
 
     int numLayersImported() const;

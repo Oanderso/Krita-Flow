@@ -5,6 +5,7 @@
  */
 
 #include "kis_import_catcher.h"
+#include "kis_filter_strategy.h"
 #include <kis_debug.h>
 
 #include <klocalizedstring.h>
@@ -35,6 +36,7 @@ public:
     QString path;
     QString layerType;
     int numLayersImported;
+    bool stretch;
 
     QString prettyLayerName(QString layerName) const;
     void importAsPaintLayer(KisPaintDeviceSP device, QString layerName);
@@ -91,13 +93,14 @@ void KisImportCatcher::Private::importShapeLayer(KisShapeLayerSP shapeLayer)
     adapter.addNode(shapeLayer, parent, currentActiveLayer);
 }
 
-KisImportCatcher::KisImportCatcher(const QString &path, KisViewManager *view, const QString &layerType)
+KisImportCatcher::KisImportCatcher(const QString &path, KisViewManager *view, const QString &layerType, bool stretch)
     : m_d(new Private)
 {
     m_d->doc = KisPart::instance()->createDocument();
     m_d->view = view;
     m_d->path = path;
     m_d->layerType = layerType;
+    m_d->stretch = stretch;
     m_d->numLayersImported = 0;
 
     connect(m_d->doc, SIGNAL(sigLoadingFinished()), this, SLOT(slotLoadingFinished()));
@@ -111,7 +114,18 @@ KisImportCatcher::KisImportCatcher(const QString &path, KisViewManager *view, co
 void KisImportCatcher::slotLoadingFinished()
 {
     KisImageWSP importedImage = m_d->doc->image();
+    if (!importedImage || !m_d->view->image()) {
+        deleteMyself();
+        return;
+    }
     importedImage->waitForDone();
+    // Transform the temporary document once so every imported layer retains its offsets.
+    const QSize target = m_d->view->image()->bounds().size();
+    if (m_d->stretch && target.isValid() && importedImage->bounds().size() != target) {
+        auto *filter = KisFilterStrategyRegistry::instance()->get("Bicubic");
+        importedImage->scaleImage(target, importedImage->xRes(), importedImage->yRes(), filter);
+        importedImage->waitForDone();
+    }
 
     if (importedImage && importedImage->bounds().isValid()) {
         if (m_d->layerType == "KisPaintLayer") {

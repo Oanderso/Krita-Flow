@@ -292,3 +292,14 @@ Test a physical mouse middle button separately. Check both alpha operations on
 a disposable layer, import a second layer, add and move a reference, and verify
 the reference is absent from export. Switch shortcut schemes in File → Keyboard
 and confirm edits can be saved and cancelled.
+
+### Android tool and reference regression checks
+
+Test native pen, middle press, held-button motion and keyboard F21. Confirm a
+single switch per press and normal middle pan after disabling the binding.
+Check each tool twice, drag the swatch, rotate, and verify placement. Create
+overlapping references, edit the topmost by double tap, move and resize, delete
+and undo. Hide one at 40 percent opacity and save/reopen. Verify independent
+visibility, opacity and export exclusion. Test actual-size and stretched layer
+imports with a nonsquare source and cancel. Check that the wheel affects only
+the surround and Cancel leaves the previous color intact.
