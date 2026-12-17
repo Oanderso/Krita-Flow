@@ -60,14 +60,18 @@ class FlowWorkspace final : public QObject
     QElapsedTimer penPress;
     QPointer<QToolButton> lastTool;
     QElapsedTimer toolTap;
-    QToolButton *grip, *fileGrip, *color;
+    QToolButton *grip, *fileGrip, *toolGrip, *color;
     QSlider *sizeSlider, *opacitySlider;
     QLabel *sizeValue, *opacityValue;
     QVBoxLayout *body;
     QPointer<QDockWidget> owner;
     QPointer<QWidget> content;
     QPointer<QToolButton> selected;
-    QPointF position, filePosition;
+    QPointF position, filePosition, toolPosition;
+    bool toolMoved = false;
+    bool leftVertical = false, rightVertical = false, railVertical = true;
+    QElapsedTimer gripTap;
+    QPointer<QToolButton> lastGrip;
     QPoint dragOffset;
     bool dragging = false;
     bool hadDocument = false;
@@ -342,6 +346,29 @@ class FlowWorkspace final : public QObject
         syncBrush();
     }
 
+    void orient(QWidget *bar, bool vertical)
+    {
+        auto *old = bar->layout();
+        if (!old) return;
+        QList<QWidget*> items;
+        for (int i=0;i<old->count();++i)
+            if (auto *w = old->itemAt(i)->widget()) items.append(w);
+        old->deleteLater();
+        auto *l = vertical ? new QVBoxLayout(bar) : new QHBoxLayout(bar);
+        l->setContentsMargins(5,5,5,5);
+        l->setSpacing(3);
+        for (auto *w : items) l->addWidget(w);
+        bar->adjustSize();
+    }
+
+    void toggleOrientation(QToolButton *g)
+    {
+        if (g==fileGrip) { leftVertical=!leftVertical; orient(left,leftVertical); }
+        else if (g==toolGrip) { rightVertical=!rightVertical; orient(right,rightVertical); }
+        else { railVertical=!railVertical; orient(rail,railVertical); }
+        place();
+    }
+
     QRect travel(QWidget *bar) const
     {
         const int top = bar == rail ? right->geometry().bottom()+8 : 8;
@@ -358,7 +385,8 @@ class FlowWorkspace final : public QObject
         const int paletteX = win->width()-paletteBar->width()-8;
         const bool wrap = !paletteMoved && paletteX < right->width()+12;
         const int rightEdge = paletteMoved || wrap ? win->width()-8 : paletteX-6;
-        right->move(qMax(0,rightEdge-right->width()),8);
+        right->move(toolMoved ? FlowControls::restore(toolPosition,travel(right))
+                              : QPoint(qMax(0,rightEdge-right->width()),8));
         paletteBar->move(paletteMoved ? FlowControls::restore(palettePosition,travel(paletteBar))
                                       : QPoint(paletteX,wrap ? right->geometry().bottom()+6 : 8));
         auto filePoint = FlowControls::restore(filePosition,travel(left));
@@ -366,12 +394,18 @@ class FlowWorkspace final : public QObject
             filePoint.setY(right->geometry().bottom()+6);
         left->move(filePoint);
         const int top = right->geometry().bottom()+8;
-        rail->resize(60,qMin(480,qMax(180,win->height()-top-FlowControls::bottom)));
+        if (railVertical)
+            rail->resize(60,qMin(480,qMax(180,win->height()-top-FlowControls::bottom)));
+        else
+            rail->resize(qMin(480,qMax(180,win->width()-16)),60);
         auto railPoint = FlowControls::restore(position,travel(rail));
         if (QRect(railPoint,rail->size()).intersects(left->geometry())) {
             const int below = left->geometry().bottom()+7;
             if (below < top+80 && win->height()-below-FlowControls::bottom >= 180) {
-                rail->resize(60,qMin(480,win->height()-below-FlowControls::bottom));
+                if (railVertical)
+                    rail->resize(60,qMin(480,win->height()-below-FlowControls::bottom));
+                else
+                    rail->resize(qMin(480,win->width()-16),60);
                 railPoint.setY(below);
             } else {
                 railPoint.setX(left->geometry().right()+rail->width()+6 < win->width()
@@ -604,9 +638,12 @@ class FlowWorkspace final : public QObject
                 return true;
             }
         }
-        if (obj==grip || obj==fileGrip) {
-            auto *bar = obj==grip ? rail : left;
-            auto &saved = obj==grip ? position : filePosition;
+        if (obj==grip || obj==fileGrip || obj==toolGrip) {
+            auto *bar = obj==grip ? rail : (obj==fileGrip ? left : right);
+            auto &saved = obj==grip ? position : (obj==fileGrip ? filePosition : toolPosition);
+            const QString key = obj==grip ? QStringLiteral("Flow/rail")
+                              : (obj==fileGrip ? QStringLiteral("Flow/fileBar")
+                                               : QStringLiteral("Flow/toolBar"));
             if (e->type()==QEvent::MouseButtonPress) {
                 closePanel();
                 dragging = true;
@@ -619,7 +656,13 @@ class FlowWorkspace final : public QObject
                 place();
                 if (e->type()==QEvent::MouseButtonRelease) {
                     dragging = false;
-                    QSettings().setValue(obj==grip ? "Flow/rail" : "Flow/fileBar",saved);
+                    if (lastGrip==obj && gripTap.isValid() &&
+                        gripTap.elapsed()<=qMax(300,QApplication::doubleClickInterval()))
+                        toggleOrientation(obj);
+                    lastGrip=obj;
+                    gripTap.start();
+                    toolMoved = toolMoved || obj==toolGrip;
+                    QSettings().setValue(key,saved);
                 }
                 return true;
             }
@@ -656,6 +699,11 @@ public:
         };
         auto *files = bar(left);
         auto *tools = bar(right);
+        toolMoved = QSettings().contains("Flow/toolBar");
+        toolPosition = QSettings().value("Flow/toolBar",QPointF(1.,0.)).toPointF();
+        toolGrip = FlowControls::handle(right,i18n("Move tool bar"));
+        toolGrip->installEventFilter(this);
+        tools->addWidget(toolGrip);
         auto actionButton = [this](QHBoxLayout *l,const QString &id) {
             if (auto *a = win->actionCollection()->action(id)) {
                 auto *b = button(l->parentWidget(),a->text());
