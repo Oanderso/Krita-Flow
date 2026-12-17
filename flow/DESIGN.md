@@ -94,7 +94,7 @@ The first Flow source commit and its upstream import were confirmed on the repos
 | APK identity | Separate application ID and labels | APK manifest/install/upgrade validation pending |
 | Tablet workspace | FlowWorkspace | Verify orientation and restart |
 | Layer swipe/reorder improvements | Planned | Use existing layer model and document commands |
-| Independent drawing/eraser presets or hold behavior | Planned | Current handler toggles existing eraser action only |
+| Independent drawing/eraser presets | Implemented | Select a tip in Presets while Eraser is active |
 | Gesture settings, custom quick tools | Planned | Current gesture mapping uses input profiles, sensitivity constants are fixed |
 | Gallery, shape assistance and other advanced tablet features | Planned | Future milestones |
 
@@ -212,8 +212,8 @@ When adding a shortcut, append action values or otherwise preserve the existing 
 The helper class contains no Qt or document dependency. Its formulas use the original value as the baseline, so each update is absolute relative to the gesture origin. Let `dx` and `dy` be the centroid displacements in Qt canvas-local coordinate units, with positive Y downwards.
 
 ```text
-size    = clamp(initialSize * 2^(-dy/120), 0.01, configuredMaximum)
-opacity = clamp(initialOpacity + dx/300, 0.0, 1.0)
+size    = clamp(initialSize * 2^(-0.65*dy/120), 0.01, configuredMaximum)
+opacity = clamp(initialOpacity + 0.65*dx/300, 0.0, 1.0)
 ```
 
 Right increases opacity and left reduces it. Up increases diameter and down reduces it.
@@ -254,9 +254,9 @@ sequenceDiagram
 - Repeated key-down events are consumed but do not toggle.
 - All unrelated events go to the superclass. Upstream touchpad support in `onGenericMotionEvent()` remains untouched.
 - The Java static native declaration maps to `Java_org_krita_android_JNIWrappers_toggleFlowEraser(JNIEnv *, jclass)` in `krita/main.cc`.
-- The native function checks for a Qt application, queues a function on the application thread, then checks the Krita part, modal widgets, active main window and enabled `erase_action`. The action's normal trigger handles the actual eraser state.
+- The native function checks for a Qt application, queues a function on the application thread, then checks the Krita part, modal widgets, active main window and enabled Flow pen action. Other profiles retain `erase_action`.
 
-This is **eraser-mode toggling** for the current native brush. It does not manage an independent eraser preset, change tools while drawing, implement long-press temporary erasing, or handle all possible device button delivery paths.
+Flow uses Krita’s separate pen and eraser tablet preset slots. Both selection actions return to the freehand tool. The window property `flowEraserSlot` keeps the selected eraser active when switching from touch to pen. Presets changes the current slot. A physical stylus button reported as a middle button also follows the pen path on stylus devices.
 
 Some styluses report a mouse button or another vendor key, and Android or vendor firmware may consume a barrel event before the app receives it. Do not assume the implemented MotionEvent and F21 routes cover every pen. First collect actual events on the Find N5, Tab S11 Ultra and representative devices. Avoid recording canvas content or unrelated sensitive input in diagnostics.
 
@@ -323,6 +323,7 @@ One panel at a time borrows the widget of KisLayerBox, PresetDocker or ColorSele
 | `FlowAdjustBrush=15` | Action index | Append future action indexes or use compatible migration |
 | `touchPainting` | Existing saved setting | Default disabled on Android, user overrides stay |
 | `layerThumbnailSize` | Existing saved setting | Default 44 on Android, user overrides stay |
+| `Flow/fileBar` | QSettings QPointF | Normalized File, Undo and Redo bar position |
 | `Flow/rail` | QSettings QPointF | Normalized slider position |
 | `flowStylusHapticStrength` | Android setting, integer 0–100 | Stylus-button feedback strength; 0 disables feedback, default 50 |
 | `ColorSelectorNg`, `KisLayerBox`, `PresetDocker` | Native docker IDs | Link toolbar controls to existing panels |
@@ -346,7 +347,7 @@ Android stylus handling is split deliberately across Java and native Krita code:
 | `MainActivity.dispatchGenericMotionEvent()` | Recognizes primary/secondary stylus barrel-button press and release events |
 | `MainActivity.dispatchKeyEvent()` | Recognizes the F21 key path emitted by some OPPO/OnePlus pen firmware |
 | `FlowStylusSupport` | Identifies pen devices, deduplicates overlapping reports, invokes the eraser JNI bridge and requests input-device vibration |
-| `JNIWrappers.toggleFlowEraser()` / `krita/main.cc` | Queues the existing `erase_action` on the Qt GUI thread |
+| `JNIWrappers.toggleFlowEraser()` / `krita/main.cc` | Queues the Flow pen action on the Qt GUI thread |
 | `KisConfig::flowStylusHapticStrength()` | Persists the Android preference with a range of 0–100 and a default of 50 |
 | Tablet Settings | Exposes the strength slider and sends changes to the Java bridge immediately |
 
@@ -390,3 +391,13 @@ steps on the pixel spin boxes and populate a separate aspect ratio dropdown.
 Sizes use integer multiples of the displayed ratio near 1,000,000 or 1,500,000
 pixels. The step is relative to the current value. Manual edits are unrestricted
 and return the dropdown to Custom. Existing document presets remain separate.
+
+
+### Flow workspace controls
+
+`libs/ui/FlowControls.h` paints both grips without a symbol font and styles the
+slider panel. File opens the native layer importer, reference tool, preferences
+and a standalone ShortcutSettingsTab with Krita shortcut schemes. Tools exposes
+HSV, per-channel curves, Color to Alpha and Split Alpha into Mask (Opacity from
+Alpha). The native reference decoration moves with the canvas and stays out of
+the exported painting.

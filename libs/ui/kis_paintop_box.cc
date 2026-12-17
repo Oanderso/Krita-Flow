@@ -735,6 +735,15 @@ void KisPaintopBox::setCurrentPaintop(KisPaintOpPresetSP preset)
         setMultiplierSliderValue("patternsize", preset->settings()->paintOpPatternSize());
     }
 
+#ifdef Q_OS_ANDROID
+    // A normal painting preset is also a valid tip for the independent Flow eraser.
+    if (m_viewManager->mainWindow() && m_viewManager->mainWindow()->property("flowProfileActive").toBool()
+        && m_viewManager->mainWindow()->property("flowEraserSlot").toBool()
+        && m_currTabletToolID.pointer == KoInputDevice::Pointer::Eraser) {
+        m_resourceProvider->setEraserMode(true);
+    }
+#endif
+
     // MyPaint brushes don't support custom blend modes, they always perform "Normal and Erase" blending.
     if (preset->paintOp().id() == "mypaintbrush") {
         setWidgetState(DISABLE_COMPOSITEOP);
@@ -917,6 +926,19 @@ void KisPaintopBox::slotSetPaintop(const QString& paintOpId)
 
 void KisPaintopBox::slotInputDeviceChanged(const KoInputDevice& inputDevice)
 {
+#ifdef Q_OS_ANDROID
+    // A pen contact after a finger picked the eraser must not restore the pen slot.
+    // Physical eraser ends still use Krita's normal device switching.
+    auto *window = m_viewManager->mainWindow();
+    if (window && window->property("flowProfileActive").toBool()) {
+        if (sender() == KoToolManager::instance()) {
+            if (window->property("flowEraserSlot").toBool()
+                && inputDevice.pointer() != KoInputDevice::Pointer::Eraser) return;
+        } else {
+            window->setProperty("flowEraserSlot", inputDevice.pointer() == KoInputDevice::Pointer::Eraser);
+        }
+    }
+#endif
     TabletToolMap::iterator toolData = m_tabletToolMap.find(inputDevice);
 
     //qDebug() << "slotInputDeviceChanged()" << inputDevice.device() << inputDevice.uniqueTabletId();
@@ -1023,6 +1045,12 @@ void KisPaintopBox::slotCanvasResourceChangeAttempted(int key, const QVariant &v
     Q_UNUSED(value);
 
     if (key == KoCanvasResource::ForegroundColor) {
+#ifdef Q_OS_ANDROID
+        if (m_viewManager->mainWindow() && m_viewManager->mainWindow()->property("flowProfileActive").toBool()
+            && m_viewManager->mainWindow()->property("flowEraserSlot").toBool()) {
+            slotSelectBrushPreset();
+        }
+#endif
         slotUnsetEraseMode();
     }
 }

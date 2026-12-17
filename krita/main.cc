@@ -170,7 +170,10 @@ Java_org_krita_android_JNIWrappers_toggleFlowEraser(JNIEnv *, jclass)
         if (!KisPart::exists() || QApplication::activeModalWidget()) return;
         auto *window = KisPart::instance()->currentMainwindow();
         if (!window) return;
-        auto *action = window->actionCollection()->action(QStringLiteral("erase_action"));
+        auto *action = window->actionCollection()->action(QStringLiteral("flow_toggle_pen"));
+        if (!action || !window->property("flowProfileActive").toBool()) {
+            action = window->actionCollection()->action(QStringLiteral("erase_action"));
+        }
         if (action && action->isEnabled()) action->trigger();
     }, Qt::QueuedConnection);
 }

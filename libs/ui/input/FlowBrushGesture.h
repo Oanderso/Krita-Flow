@@ -31,15 +31,16 @@ public:
 
     double size(double dy) const
     {
-        return std::clamp(m_size * std::exp2(-dy / 120.0), 0.01, m_maxSize);
+        return std::clamp(m_size * std::exp2(-dy * sensitivity / 120.0), 0.01, m_maxSize);
     }
 
     double opacity(double dx) const
     {
-        return std::clamp(m_opacity + dx / 300.0, 0.0, 1.0);
+        return std::clamp(m_opacity + dx * sensitivity / 300.0, 0.0, 1.0);
     }
 
 private:
+    static constexpr double sensitivity = 0.65;
     Axis m_axis = Axis::None;
     double m_size = 1.0;
     double m_opacity = 1.0;

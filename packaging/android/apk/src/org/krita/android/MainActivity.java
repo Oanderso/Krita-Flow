@@ -190,7 +190,8 @@ public class MainActivity extends QtActivity {
         // events. Leave ordinary contact strokes and mouse buttons to Qt.
         if (haveLibsLoaded && FlowStylusSupport.isStylusEvent(event)
                 && (event.getActionButton() == MotionEvent.BUTTON_STYLUS_PRIMARY
-                    || event.getActionButton() == MotionEvent.BUTTON_STYLUS_SECONDARY)) {
+                    || event.getActionButton() == MotionEvent.BUTTON_STYLUS_SECONDARY
+                    || event.getActionButton() == MotionEvent.BUTTON_TERTIARY)) {
             final int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_BUTTON_PRESS) {
                 Log.i(TAG, "Flow stylus barrel button pressed: " + event.getActionButton());

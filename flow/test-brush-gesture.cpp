@@ -43,15 +43,15 @@ int main()
     assert(gesture.update(20, 20) == Axis::None);
     assert(gesture.update(8, -30) == Axis::Size);
     assert(gesture.update(-200, 1) == Axis::Size);
-    assert(gesture.size(-120) == 40);
-    assert(gesture.size(120) == 10);
+    assert(std::abs(gesture.size(-120) - 20 * std::exp2(.65)) < 1e-9);
+    assert(std::abs(gesture.size(120) - 20 * std::exp2(-.65)) < 1e-9);
     assert(gesture.size(-10000) == 1000);
     assert(gesture.size(10000) == .01);
     gesture.begin(20, .5, 1000);
     assert(gesture.update(-15, 3) == Axis::Opacity);
     assert(gesture.update(1, 200) == Axis::Opacity);
-    assert(gesture.opacity(150) == 1);
-    assert(gesture.opacity(-150) == 0);
-    assert(std::abs(gesture.opacity(60) - .7) < 1e-9);
-    assert(std::abs(gesture.opacity(-60) - .3) < 1e-9);
+    assert(gesture.opacity(300) == 1);
+    assert(gesture.opacity(-300) == 0);
+    assert(std::abs(gesture.opacity(60) - .63) < 1e-9);
+    assert(std::abs(gesture.opacity(-60) - .37) < 1e-9);
 }

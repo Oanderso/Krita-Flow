@@ -19,7 +19,7 @@ An independent Android-focused fork of KDE Krita. The first milestone is based o
 - Drag the grip above Size and Opacity to move both sliders together. The position persists across launches.
 - Tap Brush, Tools, Layers or the foreground swatch at upper right. Tap outside to dismiss. File also offers Classic mode.
 - Larger default layer thumbnails, visibility toggles and layer controls on Android.
-- Android stylus barrel-button presses toggle Krita's eraser mode through either native stylus button events or the F21 key path used by some OPPO/OnePlus pens. Input-device haptic feedback is adjustable from 0–100% in Tablet Settings and never falls back to vibrating the tablet body.
+- Android stylus barrel-button presses switch between separate brush and eraser presets in Flow through either native stylus button events or the F21 key path used by some OPPO/OnePlus pens. Input-device haptic feedback is adjustable from 0–100% in Tablet Settings and never falls back to vibrating the tablet body.
 
 The floating panels use the native Krita controls. Layer swipe actions and configurable gesture sensitivity remain planned. Test gesture timing and stylus events on hardware.
 

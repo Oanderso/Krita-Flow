@@ -275,3 +275,20 @@ On Android select portrait and landscape sizes in both groups. Confirm that the
 resolution stays unchanged, that both dimensions switch to pixels and that
 Create uses the displayed dimensions. Test Up and Down on each field after a
 manual edit, then switch to physical units and check the normal step.
+
+### Flow workspace checks
+
+Run `bash flow/test-input.sh` and build the widget test with Qt 5.
+
+```sh
+c++ -std=c++17 -fPIC flow/test-flow-controls.cpp $(pkg-config --cflags --libs Qt5Widgets) -o /tmp/flow-controls-test
+QT_QPA_PLATFORM=offscreen /tmp/flow-controls-test
+```
+
+On Android drag both grips, rotate, reopen, and check all controls are reachable.
+Choose a pen preset, activate Eraser, select another tip using Presets, and use
+the stylus button twice. Confirm painting and erasing restore their own tips.
+Test a physical mouse middle button separately. Check both alpha operations on
+a disposable layer, import a second layer, add and move a reference, and verify
+the reference is absent from export. Switch shortcut schemes in File → Keyboard
+and confirm edits can be saved and cancelled.
