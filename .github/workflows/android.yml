@@ -16,7 +16,7 @@ on:
         required: false
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: ['build/workspace-787bd54']
     paths:
       - 'libs/**'
       - 'krita/**'
