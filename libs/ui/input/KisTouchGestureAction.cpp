@@ -5,6 +5,9 @@
  */
 
 #include "KisTouchGestureAction.h"
+#ifdef Q_OS_ANDROID
+#include "FlowSizePreview.h"
+#endif
 #include <KisMainWindow.h>
 #include <KisPart.h>
 #include <QAction>
@@ -47,6 +50,9 @@ KisTouchGestureAction::KisTouchGestureAction()
 
 void KisTouchGestureAction::begin(int shortcut, QEvent *event)
 {
+#ifdef Q_OS_ANDROID
+    if (m_flowPreview) m_flowPreview->finish(true);
+#endif
     m_shortcut = shortcut;
     m_flowActive = false;
     if (shortcut != FlowAdjustBrush) return;
@@ -62,6 +68,11 @@ void KisTouchGestureAction::begin(int shortcut, QEvent *event)
     m_flowOrigin = QPointF();
     for (const auto &point : touch->touchPoints()) m_flowOrigin += point.pos();
     m_flowOrigin /= 3.0;
+#ifdef Q_OS_ANDROID
+    QPointF screen;
+    for (const auto &point : touch->touchPoints()) screen+=point.screenPos();
+    m_flowScreen=(screen/3.0).toPoint();
+#endif
     m_flowGesture.begin(resources->size(), resources->opacity(), KisImageConfig(true).maxBrushSize());
     m_flowActive = true;
 }
@@ -70,6 +81,9 @@ void KisTouchGestureAction::end(QEvent *event)
 {
     if (m_shortcut == FlowAdjustBrush) {
         m_flowActive = false;
+#ifdef Q_OS_ANDROID
+        if (m_flowPreview) m_flowPreview->finish(!event || event->type()==QEvent::TouchCancel);
+#endif
         return;
     }
     Q_UNUSED(event)
@@ -176,7 +190,21 @@ void KisTouchGestureAction::inputEvent(QEvent *event)
     case FlowBrushGesture::Axis::Size: {
         const qreal size = m_flowGesture.size(delta.y());
         resources->setSize(size);
+#ifdef Q_OS_ANDROID
+        auto *canvas=manager->canvas();
+        auto *widget=canvas->canvasWidget();
+        if (widget) {
+            if (m_flowPreview && m_flowPreview->parentWidget()!=widget) {
+                m_flowPreview->hide();
+                m_flowPreview->deleteLater();
+                m_flowPreview.clear();
+            }
+            if (!m_flowPreview) m_flowPreview=new FlowSizePreview(widget);
+            m_flowPreview->display(canvas,resources,m_flowScreen);
+        }
+#else
         view->showFloatingMessage(i18n("Brush size: %1 px", QString::number(size, 'f', 1)), QIcon(), 750, KisFloatingMessage::Low);
+#endif
         break;
     }
     case FlowBrushGesture::Axis::Opacity: {

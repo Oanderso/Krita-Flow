@@ -10,6 +10,8 @@
 #include "kis_abstract_input_action.h"
 #include "FlowBrushGesture.h"
 #include <QPointF>
+#include <QPointer>
+class FlowSizePreview;
 
 class KisTouchGestureAction : public KisAbstractInputAction
 {
@@ -47,6 +49,10 @@ private:
     FlowBrushGesture m_flowGesture;
     QPointF m_flowOrigin;
     bool m_flowActive = false;
+#ifdef Q_OS_ANDROID
+    QPointer<FlowSizePreview> m_flowPreview;
+    QPoint m_flowScreen;
+#endif
 };
 
 #endif // __KISTOUCHGESTUREACTION_H_

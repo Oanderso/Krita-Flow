@@ -58,3 +58,7 @@ PY
     javac -d "$classes" packaging/android/apk/src/org/krita/android/FlowArchive.java flow/TestFlowArchive.java
     java -cp "$classes" org.krita.android.TestFlowArchive
 )
+
+c++ -std=c++17 -Wall -Wextra -Werror flow/test-brush-taps.cpp -o "$test_binary"
+"$test_binary"
+echo "Flow brush tap timing, target changes and cancellation passed"

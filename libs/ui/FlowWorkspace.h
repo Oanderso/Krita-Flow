@@ -3,6 +3,7 @@
 
 #include "KisMainWindow.h"
 #include "FlowMode.h"
+#include "FlowBrushChips.h"
 #include "FlowControls.h"
 #include "FlowReferences.h"
 #include <QElapsedTimer>
@@ -76,6 +77,7 @@ class FlowWorkspace final : public QObject
     bool dragging = false;
     bool hadDocument = false;
     FlowMode mode;
+    FlowBrushChips brushChips;
     bool applying = false;
     bool compact = false;
     bool checkPending = false;
@@ -122,6 +124,7 @@ class FlowWorkspace final : public QObject
 
     void closePanel()
     {
+        brushChips.detach();
         panel->hide();
         shield->hide();
         if (selected) selected->setChecked(false);
@@ -316,6 +319,13 @@ class FlowWorkspace final : public QObject
         shield->show();
         panel->show();
         place();
+        if (owner && id == QStringLiteral("PresetDocker")) {
+            brushChips.attach(content.data(),[this] {
+                closePanel();
+                if (auto *action=win->actionCollection()->action("show_brush_editor"))
+                    action->trigger();
+            });
+        }
         if (owner && id == QStringLiteral("KisLayerBox"))
             QMetaObject::invokeMethod(owner.data(), "setFlowPanelVisible", Q_ARG(bool, true));
     }

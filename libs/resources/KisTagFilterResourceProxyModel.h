@@ -33,6 +33,10 @@ public:
     KisTagFilterResourceProxyModel(const QString &resourceType, QObject *parent = 0);
     ~KisTagFilterResourceProxyModel() override;
 
+#ifdef Q_OS_ANDROID
+    void enableFlowBrushOrder(bool enabled);
+    void moveFlowBrush(const QModelIndex &from, const QModelIndex &to);
+#endif
     void setResourceFilter(ResourceFilter filter) override;
     void setStorageFilter(StorageFilter filter) override;
 

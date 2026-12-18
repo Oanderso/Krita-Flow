@@ -6,6 +6,14 @@
 #include "KisTagFilterResourceProxyModel.h"
 
 #include <QDebug>
+#ifdef Q_OS_ANDROID
+#include <QSettings>
+#include <QFileInfo>
+#include <QHash>
+#include <QSet>
+#include <climits>
+#include <algorithm>
+#endif
 
 #include <KisResourceModelProvider.h>
 #include <KisResourceModel.h>
@@ -24,6 +32,9 @@ struct KisTagFilterResourceProxyModel::Private
     }
 
     QString resourceType;
+#ifdef Q_OS_ANDROID
+    QHash<QString,int> brushRanks;
+#endif
 
     KisResourceModel *resourceModel {0}; // This is the source model if we are _not_ filtering by tag
     KisTagResourceModel *tagResourceModel {0}; // This is the source model if we are filtering by tag
@@ -399,8 +410,65 @@ bool KisTagFilterResourceProxyModel::filterAcceptsRow(int source_row, const QMod
     return resourceNameMatches;
 }
 
+#ifdef Q_OS_ANDROID
+namespace {
+QString flowKey(const QModelIndex &index)
+{
+    // Local database IDs change on another device. Use the bundle and preset filename.
+    const QString storage = index.data(Qt::UserRole + KisAbstractResourceModel::Location).toString();
+    const QString file = index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString();
+    return (storage.endsWith(".bundle",Qt::CaseInsensitive) ? QFileInfo(storage).fileName() : QString())
+        + QLatin1Char('/') + file;
+}
+}
+void KisTagFilterResourceProxyModel::enableFlowBrushOrder(bool enabled)
+{
+    if (d->resourceType != ResourceType::PaintOpPresets) return;
+    d->brushRanks.clear();
+    if (enabled) {
+        const auto keys = QSettings().value(QStringLiteral("Flow/presetOrder")).toStringList();
+        for (int i=0; i<keys.size(); ++i) d->brushRanks.insert(keys.at(i),i);
+    }
+    invalidate();
+}
+
+void KisTagFilterResourceProxyModel::moveFlowBrush(const QModelIndex &from,const QModelIndex &to)
+{
+    if (d->resourceType != ResourceType::PaintOpPresets || !from.isValid() || !to.isValid()
+        || from.model()!=this || to.model()!=this || from==to) return;
+    const auto src = flowKey(from);
+    const auto dst = flowKey(to);
+    if (src==dst) return;
+    // Move relative to the destination in the full catalog so filtering does not lose hidden presets.
+    QStringList keys = QSettings().value(QStringLiteral("Flow/presetOrder")).toStringList();
+    QSet<QString> known(keys.begin(),keys.end());
+    QVector<QPair<QString,QString>> fresh;
+    for (int row=0; row<d->resourceModel->rowCount(); ++row) {
+        const auto item = d->resourceModel->index(row,0);
+        const auto key = flowKey(item);
+        if (known.contains(key)) continue;
+        known.insert(key);
+        fresh.append(qMakePair(item.data(Qt::UserRole + KisAbstractResourceModel::Name).toString().toLower(),key));
+    }
+    std::stable_sort(fresh.begin(),fresh.end(),[](const auto &a,const auto &b){return a.first<b.first;});
+    for (const auto &pair:fresh) keys.append(pair.second);
+    if (!keys.contains(dst) || !keys.contains(src)) return;
+    keys.removeAll(src);
+    keys.insert(keys.indexOf(dst)+(from.row()<to.row() ? 1 : 0),src);
+    QSettings().setValue(QStringLiteral("Flow/presetOrder"),keys);
+    enableFlowBrushOrder(true);
+}
+#endif
+
 bool KisTagFilterResourceProxyModel::lessThan(const QModelIndex &source_left, const QModelIndex &source_right) const
 {
+#ifdef Q_OS_ANDROID
+    if (!d->brushRanks.isEmpty()) {
+        const int a=d->brushRanks.value(flowKey(source_left),INT_MAX);
+        const int b=d->brushRanks.value(flowKey(source_right),INT_MAX);
+        if (a!=b) return a<b;
+    }
+#endif
     QString nameLeft = sourceModel()->data(source_left, Qt::UserRole + KisAbstractResourceModel::Name).toString();
     QString nameRight = sourceModel()->data(source_right, Qt::UserRole + KisAbstractResourceModel::Name).toString();
     return nameLeft.toLower() < nameRight.toLower();
