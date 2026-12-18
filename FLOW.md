@@ -8,9 +8,12 @@ An independent Android-focused fork of KDE Krita. The first milestone is based o
 - [Design and source map](flow/DESIGN.md) explains the upstream delta, feature integration, invariants, and extension points.
 - [Build and testing guide](flow/BUILD_AND_TEST.md) covers native Android compilation, APK signing, error diagnosis, and regression tests.
 
-## First preview
+## Android controls
 
-- A separate Android application ID, `io.github.oanderso.kritaflow.debug` for debug previews, allows side-by-side installation with the official app.
+- Regular Krita Flow installs beside Preview and official Krita.
+- Double-tap Brush or Eraser to open its selector. Triple-tap one chip for the native Brush Editor. Hold for 450 ms until the chip lifts, then drag it onto the desired position. A quick swipe scrolls. Order is shared across tag and search filters.
+- A vertical three-finger swipe shows the active brush outline at canvas zoom with a pixel readout. Very large tips get a reduced example as well.
+- Flow keeps Krita’s thumbnail generator active while Layers is open.
 - A dedicated default Android Canvas Input profile, **Krita Flow**. Desktop shortcuts remain available and users can return to Krita Default in Settings.
 - Two-finger tap undo, three-finger tap redo, one-finger hold merged-color sampling and two-finger canvas navigation reuse Krita's existing recognizer.
 - Drag three fingers right to raise opacity or left to lower it. Drag up to enlarge the brush or down to shrink it. The first dominant axis locks until release.
@@ -23,15 +26,26 @@ An independent Android-focused fork of KDE Krita. The first milestone is based o
 
 The floating panels use the native Krita controls. Layer swipe actions and configurable gesture sensitivity remain planned. Test gesture timing and stylus events on hardware.
 
-## APK builds
+## Install or update on Android
 
-Actions → **Android arm64 preview** → Run workflow. The first import workflow also starts the Android build automatically. A successful build artifact contains the APK and logs. The initial build encountered a container startup issue documented in the [build guide](flow/BUILD_AND_TEST.md#21-first-build-incident). It uses KDE's Android SDK 36 / Qt5 container and pinned dependency-management and CI utility repositories. Dependency packages are downloaded from KDE's public package infrastructure; the container tag tracks KDE's image. The build needs substantial disk space and compilation time. No test on an actual Tab S11 Ultra has been completed yet.
+Download the **Krita-Flow-arm64** artifact from a successful [Android workflow](https://github.com/Oanderso/Krita-Flow/actions/workflows/android.yml). Extract the whole ZIP into a new folder.
 
-### Signing
+1. If the folder includes a signed APK, install that file. If it contains Make-APK.jar, use a trusted computer with a full JDK 17 or later. On Windows double-click **Make-APK.cmd**. On Linux or macOS run `java -jar Make-APK.jar` in the extracted folder.
+2. Transfer **Krita-Flow-arm64.apk** to your tablet and tap to install. Keep Preview installed until you have checked the new app and your existing drawings.
+3. For personal builds, back up the entire **.krita-flow-signing** folder in your home directory privately. Repeat step 1 for each update on the same computer and account. Restore both files first if moving computers. Losing the key prevents signing compatible updates.
+4. To configure automatic repository signing, the repository owner may run [setup-updates.py](flow/setup-updates.py) on that same PC with GitHub CLI authenticated and the original signing files in place. Only switch to a downloaded signed release if the signing identity matches.
 
-Run [setup-updates.py](flow/setup-updates.py) once on a trusted PC with Python 3, Java keytool and an authenticated GitHub CLI. Back up the private .krita-flow-signing folder in your home directory. See the [signing guide](flow/BUILD_AND_TEST.md#3-package-identity-and-signing). Disposable builds remain available as test artifacts only. Export drawings and settings before migrating from older, differently signed previews.
+If Android gives a generic error, use [install-device.py](flow/install-device.py) with Android platform-tools and one authorized USB device. Run it beside the personal APK. It uses an in-place installation and reports the Android installer error without uninstalling anything.
 
-The workflow signs the APK with that key and verifies its signature. Keep a backup of the keystore and never commit it to this public repository. Preview version codes use the workflow run number when provided. Verify that the resulting version code is suitable for an existing install when switching build paths. Install/update the same package ID with the same signer. APK signing does not affect the artwork format.
+## Back up or transfer settings
+
+Open **Flow → File → Settings → Backup and Restore**. Apply settings first and save edits to individual presets. Choose **Export configuration ZIP** and use the Android picker to save outside the app folder. The ZIP is private data and may contain file paths. It does not include drawings.
+
+Saved preferences, keyboard shortcuts, input profiles, Flow positions and preset order, tag files, palettes and workspaces are included. Leave the brush option on to include saved preset settings, tips, patterns and bundles. With it off, install matching resources separately. Unsaved brush edits and external folders are excluded.
+
+Choose **Restore configuration ZIP** with a trusted file, confirm, save any open work, fully close the app and reopen. Existing files with matching names are replaced. Keep a separate backup of your old settings. The archive is limited to 30,000 files and 2 GiB expanded.
+
+For an older Preview without the backup page, [migrate-preview.py](flow/migrate-preview.py) can attempt a read-only transfer. Close Preview fully after saving work. Use Python 3 and an authorized USB debugging connection with adb. Run `python flow/migrate-preview.py` from this checkout, copy the resulting ZIP from your home directory to the tablet, then restore it in regular Flow. Access depends on Preview being debuggable and the device allowing access to app-specific files. Check the transferred groups and profiles before retiring Preview.
 
 ## Device acceptance checklist
 

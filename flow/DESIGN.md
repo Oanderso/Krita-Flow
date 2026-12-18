@@ -327,8 +327,8 @@ One panel at a time borrows the widget of KisLayerBox, PresetDocker or ColorSele
 | `Flow/rail` | QSettings QPointF | Normalized slider position |
 | `flowStylusHapticStrength` | Android setting, integer 0–100 | Stylus-button feedback strength; 0 disables feedback, default 50 |
 | `ColorSelectorNg`, `KisLayerBox`, `PresetDocker` | Native docker IDs | Link toolbar controls to existing panels |
-| `io.github.oanderso.kritaflow` | Base Android application ID | Separates fork from official Krita |
-| `io.github.oanderso.kritaflow.debug` | Debug preview install ID | Current APK build path |
+| `io.github.oanderso.kritaflow` | Regular Android application ID | Distinct from official Krita and legacy Preview |
+| `io.github.oanderso.kritaflow.debug` | Legacy debug Preview install ID | Retained for separate development builds |
 | `io.github.oanderso.kritaflow.next` | Nightly install ID | Existing Gradle suffix applied to Flow base |
 | `org.krita` | Gradle namespace and manifest package | Kept for Qt Android tooling |
 | `org.krita.android` | Java class package and JNI symbols | Kept for native and Android component resolution |
@@ -418,3 +418,18 @@ dimensions before copying its layers.
 FlowReferences.h uses the document reference layer, native shape editing and
 undo commands. A hidden reference saves flow-visible="0" separately from its
 opacity. Other readers that ignore this extension may show a hidden reference.
+
+
+### Preset editing, layer previews and gesture feedback
+
+FlowWorkspace attaches FlowBrushChips to the native preset list only while borrowing its panel. FlowBrushTap counts completed taps on the same resource. The third triggers show_brush_editor after the panel closes. A 450 ms hold starts a move with a preview and highlighted target. Moving early scrolls. KisTagFilterResourceProxyModel uses Flow/presetOrder in QSettings to rank saved filenames and bundle names, keeping filtered-out resources in the full catalog. Classic keeps its default sorting.
+
+The borrowed Layers widget is visible while its parent dock is hidden. LayerBox::setFlowPanelVisible reconnects the node model to the active canvas idle tasks and releases it on close. The original dock visibility path remains available.
+
+KisTouchGestureAction uses FlowSizePreview on Android. It transforms the brush engine’s full-pressure outline with the image-to-widget transform and falls back to the nominal diameter for an empty outline. This is cursor feedback. It cannot predict every textured stroke or pressure response.
+
+### Configuration transport and signing
+
+KisDlgPreferences asks the Android FlowBackup class to open the document picker. FlowArchive handles ZIP format 1, manifest.json and a trailing file count. Qt supplies the app-specific directories and flushes settings and tag files. Import validates entries and stages into private storage. MainActivity applies the staged files before Qt starts, with a rollback journal. No live resource database is restored. Krita reads the tag files during startup. Use trusted backups only.
+
+FLOW_REGULAR selects the regular app label and ID and disables debugging. A configured private signer enables the stable release. Otherwise package-installer.sh ships the Android Gradle Plugin’s Apache-licensed apksig library, FlowInstaller and the payload. The helper verifies its output and keeps the permanent signing key on the owner’s PC. The build checks two isolated signing passes. Never distribute a private key in an artifact.

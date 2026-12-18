@@ -18,10 +18,10 @@ Flow uses the upstream Android Qt 5 build route. Although the pinned upstream ta
 | Toolchain file | `/tmp/krita-deps-management/tools/android-toolchain-krita.cmake` |
 | CI project and target | `krita`, `Android/arm64-v8a/Qt5/Shared` |
 | Native build | `Release`, `BUILD_WITH_QT6=OFF`, `BUILD_TESTING=OFF`, `HIDE_SAFE_ASSERTS=OFF` |
-| APK package type | `debug` |
-| Android application ID | `io.github.oanderso.kritaflow.debug` |
-| Artifact name | `Krita-Flow-arm64-preview` |
-| APK filename in artifact | `Krita-Flow-arm64-v8a.apk` |
+| APK package type | Qt debug packaging task with FLOW_REGULAR=1, debugging disabled |
+| Android application ID | `io.github.oanderso.kritaflow` |
+| Artifact name | `Krita-Flow-arm64` |
+| Artifact | Repository-signed APK or personal Make-APK kit |
 
 The builder image tag and KDE-hosted binary dependency archives can change independently of the pinned source/utilities. This makes it possible for an unchanged Flow commit to experience a new dependency-fetch or build error. Treat reproducibility as an area for improvement. Record the builder image digest and dependency revisions when analyzing a new result.
 
@@ -31,7 +31,7 @@ The complete source is already imported. The initial import workflow [run 496152
 
 For routine development use [Actions → Android arm64 preview](https://github.com/Oanderso/Krita-Flow/actions/workflows/android.yml).
 
-After a successful `main` build, `.github/workflows/publish-preview.yml` downloads that run's `Krita-Flow-arm64-preview` artifact, requires exactly one APK, generates a SHA-256 checksum and updates the prerelease tagged `preview`. The tag and assets intentionally move to the newest successful source revision. Failed or branch builds cannot update the release. The publishing job has read-only Actions access and write access to repository contents for the tag and release assets.
+After a successful main build, the publication workflow releases a repository-signed APK to the stable tag only if the certificate and version pass continuity checks. The personal APK maker stays in the Actions artifact.
 
 The workflow is triggered manually and by pushes to `main` affecting `libs/`, `krita/`, `plugins/`, `packaging/`, `flow/build-android.sh`, `flow/test-*` or `.github/workflows/android.yml`. It also supports a callable mode with a specific source ref so the import workflow can build the newly imported commit. A documentation-only commit does not trigger a native build.
 
@@ -53,7 +53,7 @@ flowchart TD
 6. The driver uses the KDE dependency package project `teams/ci-artifacts/krita-android-arm64-v8a` and the native toolchain to compile Krita. It uses an out-of-tree workdir.
 7. The upstream `build-tools/ci-scripts/build-android-package.py` calls the native `create-apk` target, which prepares the Qt Android deployment and Gradle package.
 8. The script expects exactly one built APK and copies it to the output folder, optionally signs it with the configured private key, and invokes `apksigner verify --verbose --print-certs`.
-9. The workflow uploads the output directory even if the native job failed. If no artifact files exist, the step warns rather than falsely claiming an APK exists.
+9. Successful builds upload the signed APK or personal signing kit. Failed builds upload diagnostic logs separately.
 
 The in-container locations matter:
 
@@ -67,7 +67,7 @@ The in-container locations matter:
 | `/tmp/flow-cache/ccache` | Native compiler cache |
 | `/out/build-krita.log` | Native build log |
 | `/out/build-apk.log` | Android packaging log |
-| `/out/Krita-Flow-arm64-v8a.apk` | Final preview APK |
+| `/out/Krita-Flow-arm64-v8a.apk` | Intermediate APK before the signing route is selected |
 
 The upstream `androiddeployqt` tooling expects dependency installation and compilation outside the source tree. Preserve that separation. The native build is CPU-, memory-, disk- and network-intensive and can take a substantial time on GitHub-hosted runners. Build directories are ephemeral. Check the cache upload log and the next run's cache hit statistics before estimating speedups.
 
@@ -107,7 +107,7 @@ Official upstream reference: [Building Krita for Android](https://docs.krita.org
 
 ## 3. Package identity and signing
 
-The base application ID is `io.github.oanderso.kritaflow`. The debug build variant adds `.debug`. The nightly variant adds `.next`. The Gradle namespace and Java/JNI packages remain under `org.krita` to match Qt deployment and native class/symbol resolution. The Android manifest's document-saving service uses its fully qualified Java class name.
+The base application ID is `io.github.oanderso.kritaflow`. Only legacy Preview builds without FLOW_REGULAR add `.debug`. The nightly variant adds `.next`. The Gradle namespace and Java/JNI packages remain under `org.krita` to match Qt deployment and native class/symbol resolution. The Android manifest's document-saving service uses its fully qualified Java class name.
 
 Use Python 3, Java keytool and GitHub CLI on a trusted computer with repository administration access. Run these commands from the checkout.
 
@@ -116,9 +116,9 @@ gh auth login
 python flow/setup-updates.py
 ```
 
-This creates a private PKCS12 key in ~/.krita-flow-signing and sets the four repository secrets over GitHub CLI stdin. Keep both files together in an encrypted backup. The script refuses to overwrite existing signing secrets. If interrupted during upload, finish the missing entries manually using the same key. Once configured it requests the Android workflow. Builds without credentials are for testing only. The publisher checks the signing digest and increasing version against the last signed preview. The first signed release establishes the baseline.
+This creates a private PKCS12 key in ~/.krita-flow-signing and sets the four repository secrets over GitHub CLI stdin. Keep both files together in an encrypted backup. The script refuses to overwrite existing signing secrets. If interrupted during upload, finish the missing entries manually using the same key. Once configured it requests the Android workflow. Builds without credentials produce the offline APK maker described in [FLOW.md](../FLOW.md). The publisher checks the signing digest and increasing version against the last signed release. The first signed release establishes the baseline.
 
-Builds 6 through 8 had different disposable keys. Export drawings, presets and settings before migrating. A new signer cannot replace a differently signed install in place. For subsequent matching releases, opening the new APK should offer Update. Never uninstall as an automated fallback.
+Legacy Preview builds used different disposable keys. The regular app can coexist with them. Export drawings, presets and settings before migrating. A new signer cannot replace a differently signed install in place. For subsequent matching releases, opening the new APK should offer Update. Never uninstall as an automated fallback.
 
 For a connected USB debugging device, run `python flow/check-device.py` to check the installed app and collect diagnostics during a manual canvas test. Supply a path to a newer APK to try an in-place update first. The tool never uninstalls or clears app data. Review logs locally before sharing.
 
@@ -303,3 +303,13 @@ and undo. Hide one at 40 percent opacity and save/reopen. Verify independent
 visibility, opacity and export exclusion. Test actual-size and stretched layer
 imports with a nonsquare source and cancel. Check that the wheel affects only
 the surround and Cancel leaves the previous color intact.
+
+
+### Android verification additions
+
+- Run the C++ tap tests and Java full and settings-only archive fixtures through test-input.sh. Test malformed input, duplicate names, interrupted restore, missing space and cancellation.
+- On a real tablet, save a custom brush preset and tag, keyboard shortcut, canvas profile, palette and reordered grid. Export both ways. Restore on a clean regular install. Compare all items after cold start. Check that drawings do not change.
+- In Flow open Layers, paint on separate layers, hide and reopen, switch documents and return to Classic. Verify thumbnails refresh without leaving the hidden dock visible.
+- Compare a round and asymmetric brush at 50%, 100% and 200% zoom. Rotate the canvas. Check the temporary outline and pixel badge during a vertical three-finger drag and their removal on release or cancellation.
+- Triple-tap a brush with pen, finger and mouse. Verify one editor for the selected preset. Hold, drag beyond one row and release. Verify persistence after relaunch and correct tag filtering.
+- Install consecutive versions with the same signing directory using adb install -r. Verify data retention. The CI duplicate signing check proves signer reuse only.

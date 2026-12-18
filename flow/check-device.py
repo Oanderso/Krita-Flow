@@ -5,7 +5,7 @@ import re
 import subprocess
 import time
 
-PACKAGE = "io.github.oanderso.kritaflow.debug"
+PACKAGE = "io.github.oanderso.kritaflow"
 
 
 def adb(*args, check=True):
@@ -17,7 +17,7 @@ def installed():
     info = adb("shell", "dumpsys", "package", PACKAGE)
     match = re.search(r"versionCode=(\d+)", info)
     if not match:
-        raise SystemExit("Flow preview is not installed. No changes made.")
+        raise SystemExit("Regular Flow is not installed. No changes made.")
     print("Installed version", match[1])
     return int(match[1])
 
