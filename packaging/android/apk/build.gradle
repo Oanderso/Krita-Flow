@@ -199,6 +199,9 @@ android {
             // must not have a suffix for those to work properly.
             if (System.getenv('FLOW_REGULAR') == '1') {
                 debuggable false
+                if (System.getenv('FLOW_TABLET_TEST') == '1') {
+                    applicationIdSuffix '.tablettest'
+                }
             } else {
                 applicationIdSuffix ".debug"
             }
@@ -220,6 +223,7 @@ android {
 
     defaultConfig {
         applicationId "io.github.oanderso.kritaflow"
+        manifestPlaceholders = [flowAppLabel: System.getenv("FLOW_TABLET_TEST") == "1" ? "Krita Flow Tablet Test" : "Krita Flow"]
         compileSdk androidCompileSdkVersion.toInteger()
 
         // even though buildToolsVersion is deprecated,

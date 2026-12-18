@@ -74,3 +74,20 @@ if [[ -z "${FLOW_KEYSTORE_BASE64:-}" ]]; then
     rm -f /out/certificate.txt
     bash flow/package-installer.sh
 fi
+
+# Make a separately installable APK for the one-time tablet test release.
+# Reuse the compiled native libraries and package with a distinct application ID.
+if [[ -z "${FLOW_KEYSTORE_BASE64:-}" && -n "${FLOW_BUILD_NUMBER:-}" ]]; then
+    rm -f -- "${apks[@]}"
+    FLOW_TABLET_TEST=1 python -u build-tools/ci-scripts/build-android-package.py 2>&1 | tee /out/build-tablet-test.log
+    test_apks=("$KDECI_WORKDIR_PATH"/krita/_packaging/*.apk)
+    (( ${#test_apks[@]} == 1 ))
+    test_badging=$("$KDECI_ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "${test_apks[0]}")
+    test_identity="package: name='io.github.oanderso.kritaflow.tablettest' versionCode='$((6000000 + FLOW_BUILD_NUMBER))'"
+    [[ "$test_badging" == "$test_identity"* ]]
+    grep -q "^application-label:'Krita Flow Tablet Test'" <<< "$test_badging"
+    grep -q "native-code: .*'arm64-v8a'" <<< "$test_badging"
+    if grep -q '^application-debuggable' <<< "$test_badging"; then exit 1; fi
+    "$apksigner" verify --verbose "${test_apks[0]}"
+    cp "${test_apks[0]}" /out/Krita-Flow-Tablet-Test-arm64.apk
+fi

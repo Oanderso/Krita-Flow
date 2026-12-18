@@ -32,6 +32,24 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
 
+      - name: Publish the one-time tablet test
+        if: github.event.workflow_run.event == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST_SHA: ${{ github.event.workflow_run.head_sha }}
+          TEST_RUN: ${{ github.event.workflow_run.html_url }}
+        shell: bash
+        run: |
+          apk=release-artifact/Krita-Flow-Tablet-Test-arm64.apk
+          if [[ ! -f "$apk" ]]; then exit 0; fi
+          tags=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -Fxq tablet-test <<< "$tags"; then exit 0; fi
+          sha256sum "$apk" | sed 's|release-artifact/||' > "$apk.sha256"
+          notes=$(printf '%s\n\nBuild: %s\n' \
+            'One-time installable ARM64 test for the tablet. Installs beside regular Krita Flow and Preview. This build uses a temporary signing key and has separate app data. Install the permanently signed regular app when it becomes available.' "$TEST_RUN")
+          gh release create tablet-test "$apk" "$apk.sha256" --target "$TEST_SHA" \
+            --title 'Krita Flow Tablet Test' --prerelease --latest=false --notes "$notes"
+
       - name: Prepare release APK
         id: apk
         shell: bash
