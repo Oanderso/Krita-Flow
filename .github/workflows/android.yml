@@ -16,7 +16,7 @@ on:
         required: false
   workflow_dispatch:
   push:
-    branches: ['build/refs-52898ab']
+    branches: [main, Local-Changes]
     paths:
       - 'libs/**'
       - 'krita/**'

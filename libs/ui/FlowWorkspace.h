@@ -348,16 +348,14 @@ class FlowWorkspace final : public QObject
 
     void orient(QWidget *bar, bool vertical)
     {
-        auto *old = bar->layout();
-        if (!old) return;
-        QList<QWidget*> items;
-        for (int i=0;i<old->count();++i)
-            if (auto *w = old->itemAt(i)->widget()) items.append(w);
-        old->deleteLater();
-        auto *l = vertical ? new QVBoxLayout(bar) : new QHBoxLayout(bar);
-        l->setContentsMargins(5,5,5,5);
-        l->setSpacing(3);
-        for (auto *w : items) l->addWidget(w);
+        auto *layout = qobject_cast<QBoxLayout*>(bar->layout());
+        if (!layout) return;
+        layout->setDirection(vertical ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+        if (bar == rail) {
+            const auto orientation = vertical ? Qt::Vertical : Qt::Horizontal;
+            sizeSlider->setOrientation(orientation);
+            opacitySlider->setOrientation(orientation);
+        }
         bar->adjustSize();
     }
 
@@ -639,12 +637,13 @@ class FlowWorkspace final : public QObject
             }
         }
         if (obj==grip || obj==fileGrip || obj==toolGrip) {
+            auto *handle = static_cast<QToolButton*>(obj);
             auto *bar = obj==grip ? rail : (obj==fileGrip ? left : right);
             auto &saved = obj==grip ? position : (obj==fileGrip ? filePosition : toolPosition);
             const QString key = obj==grip ? QStringLiteral("Flow/rail")
                               : (obj==fileGrip ? QStringLiteral("Flow/fileBar")
                                                : QStringLiteral("Flow/toolBar"));
-            if (e->type()==QEvent::MouseButtonPress) {
+            if (e->type()==QEvent::MouseButtonPress || e->type()==QEvent::MouseButtonDblClick) {
                 closePanel();
                 dragging = true;
                 dragOffset = static_cast<QMouseEvent*>(e)->globalPos()-bar->mapToGlobal(QPoint());
@@ -656,10 +655,10 @@ class FlowWorkspace final : public QObject
                 place();
                 if (e->type()==QEvent::MouseButtonRelease) {
                     dragging = false;
-                    if (lastGrip==obj && gripTap.isValid() &&
+                    if (lastGrip==handle && gripTap.isValid() &&
                         gripTap.elapsed()<=qMax(300,QApplication::doubleClickInterval()))
-                        toggleOrientation(obj);
-                    lastGrip=obj;
+                        toggleOrientation(handle);
+                    lastGrip=handle;
                     gripTap.start();
                     toolMoved = toolMoved || obj==toolGrip;
                     QSettings().setValue(key,saved);
