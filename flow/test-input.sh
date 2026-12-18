@@ -51,3 +51,10 @@ PY
     javac -d "$classes" packaging/android/apk/src/org/krita/android/DocumentSaverStartup.java flow/TestDocumentSaverStartup.java
     java -cp "$classes" org.krita.android.TestDocumentSaverStartup
 )
+
+(
+    classes=$(mktemp -d)
+    trap 'rm -rf "$classes"' EXIT
+    javac -d "$classes" packaging/android/apk/src/org/krita/android/FlowArchive.java flow/TestFlowArchive.java
+    java -cp "$classes" org.krita.android.TestFlowArchive
+)

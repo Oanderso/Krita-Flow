@@ -23,6 +23,9 @@ on:
       - 'plugins/**'
       - 'packaging/**'
       - 'flow/build-android.sh'
+      - 'flow/package-installer.sh'
+      - 'flow/FlowInstaller.java'
+      - 'flow/TestFlowArchive.java'
       - 'flow/test-*'
       - '.github/workflows/android.yml'
 permissions:
@@ -79,8 +82,15 @@ jobs:
           path: ${{ runner.temp }}/flow-cache
           key: ${{ steps.flow-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: Krita-Flow-arm64-preview
-          path: ${{ runner.temp }}/flow-output/
-          if-no-files-found: warn
+          name: build-diagnostics
+          path: ${{ runner.temp }}/flow-output/*.log
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Krita-Flow-arm64
+          path: |
+            ${{ runner.temp }}/flow-output/
+            !${{ runner.temp }}/flow-output/*.log
+          if-no-files-found: error

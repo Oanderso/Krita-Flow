@@ -27,7 +27,7 @@ jobs:
       - name: Download the successful APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: Krita-Flow-arm64-preview
+          name: Krita-Flow-arm64
           path: release-artifact
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
@@ -36,21 +36,21 @@ jobs:
         id: apk
         shell: bash
         run: |
+          if [[ ! -f release-artifact/flow-signing.txt ]]; then
+            echo "::warning::Offline APK maker is available in the build artifacts. No private key on the runner."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           mapfile -t apks < <(find release-artifact -type f -name '*.apk' -print)
           if (( ${#apks[@]} != 1 )); then
             printf 'Expected exactly one APK, found %d\n' "${#apks[@]}" >&2
             exit 1
           fi
-          if [[ ! -f release-artifact/flow-signing.txt ]]; then
-            echo "::warning::Test APK only. Configure persistent signing before publishing updates."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           read -r signer version < release-artifact/flow-signing.txt
           [[ "$signer" =~ ^[[:xdigit:]]{64}$ && "$version" =~ ^[0-9]+$ ]]
           echo "publish=true" >> "$GITHUB_OUTPUT"
-          cp "${apks[0]}" Krita-Flow-arm64-preview.apk
-          sha256sum Krita-Flow-arm64-preview.apk > Krita-Flow-arm64-preview.apk.sha256
+          cp "${apks[0]}" Krita-Flow-arm64.apk
+          sha256sum Krita-Flow-arm64.apk > Krita-Flow-arm64.apk.sha256
           printf 'sha=%s\n' "${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
 
       - name: Update Latest Preview release
@@ -64,8 +64,8 @@ jobs:
           read -r signer version < release-artifact/flow-signing.txt
           notes_before=""
           tags=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
-          if grep -Fxq preview <<< "$tags"; then
-            notes_before=$(gh release view preview --json body --jq .body)
+          if grep -Fxq stable <<< "$tags"; then
+            notes_before=$(gh release view stable --json body --jq .body)
           fi
           previous=$(sed -n 's/^Signing SHA256: //p' <<< "$notes_before")
           previous_version=$(sed -n 's/^Version code: //p' <<< "$notes_before")
@@ -75,19 +75,19 @@ jobs:
           fi
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git tag -f preview "$BUILT_SHA"
-          git push origin refs/tags/preview --force
+          git tag -f stable "$BUILT_SHA"
+          git push origin refs/tags/stable --force
 
           notes=$(printf '%s\n\n%s\n%s\n' \
-            'Automated ARM64 Android preview build of Krita Flow.' \
+            'Signed ARM64 Android build of Krita Flow.' \
             "Source commit: $BUILT_SHA" \
             "Build: $RUN_URL")
           notes+=$(printf '\nSigning SHA256: %s\nVersion code: %s' "$signer" "$version")
 
-          if gh release view preview >/dev/null 2>&1; then
-            gh release edit preview --title 'Krita Flow — Latest Preview' --notes "$notes" --prerelease
-            gh release upload preview Krita-Flow-arm64-preview.apk Krita-Flow-arm64-preview.apk.sha256 --clobber
+          if gh release view stable >/dev/null 2>&1; then
+            gh release edit stable --title 'Krita Flow — Android ARM64' --notes "$notes"
+            gh release upload stable Krita-Flow-arm64.apk Krita-Flow-arm64.apk.sha256 --clobber
           else
-            gh release create preview Krita-Flow-arm64-preview.apk Krita-Flow-arm64-preview.apk.sha256 \
-              --target "$BUILT_SHA" --title 'Krita Flow — Latest Preview' --notes "$notes" --prerelease
+            gh release create stable Krita-Flow-arm64.apk Krita-Flow-arm64.apk.sha256 \
+              --target "$BUILT_SHA" --title 'Krita Flow — Android ARM64' --notes "$notes"
           fi

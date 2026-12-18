@@ -82,6 +82,9 @@ protected:
 
 private Q_SLOTS:
 
+#ifdef Q_OS_ANDROID
+    void setFlowPanelVisible(bool visible);
+#endif
     void notifyImageDeleted();
 
     void slotContextMenuRequested(const QPoint &pos, const QModelIndex &index);
@@ -152,6 +155,9 @@ private:
     KisNodeSP findNonHidableNode(KisNodeSP startNode);
 private:
 
+#ifdef Q_OS_ANDROID
+    bool m_flowPanelVisible = false;
+#endif
     QPointer<KisCanvas2> m_canvas;
     QScopedPointer<KisSelectionActionsAdapter> m_selectionActionsAdapter;
     QMenu *m_newLayerMenu;

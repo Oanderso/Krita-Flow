@@ -16,6 +16,7 @@ export KDECI_BUILD_TYPE=Release
 export KDECI_COMPRESS_PACKAGES_ON_DOWNLOAD=False
 export KDECI_SKIP_ECM_ANDROID_TOOLCHAIN=True
 export KRITACI_ANDROID_PACKAGE_TYPE=debug
+export FLOW_REGULAR=1
 export KDECI_EXTRA_CMAKE_ARGS='-DHIDE_SAFE_ASSERTS=OFF -DBUILD_TESTING=OFF -DBUILD_WITH_QT6=OFF'
 export CI_COMMIT_REF_PROTECTED=true
 mkdir -p "$KDECI_WORKDIR_PATH" "$KDECI_CACHE_PATH" "$KDECI_CC_CACHE"
@@ -50,18 +51,26 @@ if [[ -n "${FLOW_KEYSTORE_BASE64:-}${FLOW_KEYSTORE_PASSWORD:-}${FLOW_KEY_PASSWOR
     printf '%s' "$FLOW_KEYSTORE_BASE64" | base64 -d > "$keyfile"
     "$apksigner" sign --ks "$keyfile" --ks-key-alias "$FLOW_KEY_ALIAS" --ks-pass env:FLOW_KEYSTORE_PASSWORD --key-pass env:FLOW_KEY_PASSWORD --out "/out/Krita-Flow-$KDECI_ANDROID_ABI.apk" "${apks[0]}"
 else
-    echo 'No persistent signing key configured. This is a disposable debug-signed preview.'
+    echo 'No repository signing key. Preparing the offline personal APK maker.'
     cp "${apks[0]}" "/out/Krita-Flow-$KDECI_ANDROID_ABI.apk"
 fi
 apk="/out/Krita-Flow-$KDECI_ANDROID_ABI.apk"
 "$apksigner" verify --verbose --print-certs "$apk" | tee /out/certificate.txt
 if [[ -n "${FLOW_BUILD_NUMBER:-}" ]]; then
     badging=$("$KDECI_ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$apk")
-    expected="package: name='io.github.oanderso.kritaflow.debug' versionCode='$((6000000 + FLOW_BUILD_NUMBER))'"
+    expected="package: name='io.github.oanderso.kritaflow' versionCode='$((6000000 + FLOW_BUILD_NUMBER))'"
     [[ "$badging" == "$expected"* ]] || { echo "Unexpected APK package or version code"; exit 1; }
+    grep -q "^application-label:'Krita Flow'" <<< "$badging"
+    grep -q "native-code: .*'arm64-v8a'" <<< "$badging"
+    if grep -q '^application-debuggable' <<< "$badging"; then exit 1; fi
     if [[ -n "${FLOW_KEYSTORE_BASE64:-}" ]]; then
         digest=$(awk '/^Signer #1 certificate SHA-256 digest:/ { print $NF }' /out/certificate.txt)
         [[ "$digest" =~ ^[[:xdigit:]]{64}$ ]]
         printf '%s %s\n' "$digest" "$((6000000 + FLOW_BUILD_NUMBER))" > /out/flow-signing.txt
     fi
+fi
+if [[ -z "${FLOW_KEYSTORE_BASE64:-}" ]]; then
+    mv "$apk" /out/Krita-Flow.payload
+    rm -f /out/certificate.txt
+    bash flow/package-installer.sh
 fi

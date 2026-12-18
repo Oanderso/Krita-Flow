@@ -2577,6 +2577,41 @@ KisDlgPreferences::KisDlgPreferences(QWidget* parent, const char* name)
     addPage(page);
     m_general = new GeneralTab(vbox);
 
+#ifdef Q_OS_ANDROID
+    vbox = new KoVBox();
+    page = new KPageWidgetItem(vbox, i18n("Backup and Restore"));
+    page->setObjectName("flowbackup");
+    page->setHeader(i18n("Krita Flow configuration"));
+    page->setIcon(KisIconUtils::loadIcon("document-save"));
+    m_pages << page;
+    addPage(page);
+    auto *info = new QLabel(i18n("Export saved preferences, keyboard shortcuts, canvas input profiles, brush tags, palettes and workspace layouts. Save modified brush presets and apply pending Settings changes with OK before exporting. Backups may contain personal paths. Store them privately."), vbox);
+    info->setWordWrap(true);
+    auto *includeBrushes = new QCheckBox(i18n("Include brushes, presets, patterns and resource bundles"), vbox);
+    includeBrushes->setChecked(true);
+    auto *saveBackup = new QPushButton(i18n("Export configuration ZIP…"), vbox);
+    auto *loadBackup = new QPushButton(i18n("Restore configuration ZIP…"), vbox);
+    auto *notice = new QLabel(i18n("Restore replaces matching files on the next full launch. Drawings are excluded. When brushes are omitted, groups need the matching presets installed."), vbox);
+    notice->setWordWrap(true);
+    auto backup = [includeBrushes](bool importing) {
+        QSettings settings;
+        if (!importing) {
+            KSharedConfig::openConfig()->sync();
+            settings.sync();
+            KisResourceLocator::saveTags();
+        }
+        const auto config = QAndroidJniObject::fromString(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+        const auto data = QAndroidJniObject::fromString(KisResourceLocator::instance()->resourceLocationBase());
+        const auto qt = QAndroidJniObject::fromString(settings.fileName());
+        QAndroidJniObject::callStaticMethod<void>("org/krita/android/FlowBackup", "start",
+            "(ZZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+            jboolean(importing), jboolean(includeBrushes->isChecked()),
+            config.object<jstring>(), data.object<jstring>(), qt.object<jstring>());
+    };
+    connect(saveBackup, &QPushButton::clicked, this, [backup] { backup(false); });
+    connect(loadBackup, &QPushButton::clicked, this, [backup] { backup(true); });
+#endif
+
     // Shortcuts
     vbox = new KoVBox();
     page = new KPageWidgetItem(vbox, i18n("Keyboard Shortcuts"));

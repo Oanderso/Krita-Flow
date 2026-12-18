@@ -53,6 +53,7 @@ public class MainActivity extends QtActivity {
     @SuppressLint("MissingSuperCall")
     public void onCreate(Bundle savedInstanceState) {
         super.QT_ANDROID_DEFAULT_THEME = "DefaultTheme";
+        FlowBackup.beforeQt(this);
         FlowStylusSupport.initialize(this);
 
         // we have to do this before loading main()
@@ -74,6 +75,12 @@ public class MainActivity extends QtActivity {
 
         DonationHelper.getInstance();
         DonationProduct.initAllProducts(this);
+    }
+
+    @Override
+    public void onActivityResult(int code, int status, Intent data) {
+        if (!FlowBackup.result(this, code, status, data))
+            super.onActivityResult(code, status, data);
     }
 
     @Override

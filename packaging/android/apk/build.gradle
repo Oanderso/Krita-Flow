@@ -178,7 +178,9 @@ android {
             manifest.srcFile 'flavors/next/AndroidManifest.xml'
         }
         debug {
-            manifest.srcFile 'flavors/debug/AndroidManifest.xml'
+            if (System.getenv('FLOW_REGULAR') != '1') {
+                manifest.srcFile 'flavors/debug/AndroidManifest.xml'
+            }
         }
     }
 
@@ -195,7 +197,11 @@ android {
         debug {
             // Comment this out when testing in-app purchases. The package name
             // must not have a suffix for those to work properly.
-            applicationIdSuffix ".debug"
+            if (System.getenv('FLOW_REGULAR') == '1') {
+                debuggable false
+            } else {
+                applicationIdSuffix ".debug"
+            }
         }
     }
 

@@ -127,6 +127,8 @@ class FlowWorkspace final : public QObject
         if (selected) selected->setChecked(false);
         selected.clear();
         if (content && owner) {
+            if (owner->objectName() == QStringLiteral("KisLayerBox"))
+                QMetaObject::invokeMethod(owner.data(), "setFlowPanelVisible", Q_ARG(bool, false));
             body->removeWidget(content);
             owner->setWidget(content);
             content->show();
@@ -314,6 +316,8 @@ class FlowWorkspace final : public QObject
         shield->show();
         panel->show();
         place();
+        if (owner && id == QStringLiteral("KisLayerBox"))
+            QMetaObject::invokeMethod(owner.data(), "setFlowPanelVisible", Q_ARG(bool, true));
     }
 
     void menu(QToolButton *b, const QString &id)

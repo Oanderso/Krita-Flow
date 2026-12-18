@@ -594,7 +594,11 @@ void LayerBox::setCanvas(KoCanvasBase *canvas)
                                       m_selectionActionsAdapter.data(),
                                       m_nodeManager);
 
-        if (isVisible()) {
+        if (isVisible()
+#ifdef Q_OS_ANDROID
+            || m_flowPanelVisible
+#endif
+        ) {
             m_nodeModel->setIdleTaskManager(m_canvas->viewManager()->idleTasksManager());
         }
 
@@ -647,6 +651,9 @@ void LayerBox::setCanvas(KoCanvasBase *canvas)
 
 void LayerBox::unsetCanvas()
 {
+#ifdef Q_OS_ANDROID
+    m_nodeModel->setIdleTaskManager(nullptr);
+#endif
     setEnabled(false);
     if (m_canvas) {
         m_newLayerMenu->clear();
@@ -673,8 +680,26 @@ void LayerBox::showEvent(QShowEvent *event)
 void LayerBox::hideEvent(QHideEvent *event)
 {
     QDockWidget::hideEvent(event);
+#ifdef Q_OS_ANDROID
+    if (m_flowPanelVisible) return;
+#endif
     m_nodeModel->setIdleTaskManager(0);
 }
+
+#ifdef Q_OS_ANDROID
+// Flow borrows the docker contents while the actual QDockWidget stays hidden.
+void LayerBox::setFlowPanelVisible(bool visible)
+{
+    m_flowPanelVisible = visible;
+    if (!m_canvas || !m_nodeModel) return;
+    m_nodeModel->setIdleTaskManager((visible || isVisible()) ?
+        m_canvas->viewManager()->idleTasksManager() : nullptr);
+    if (visible) {
+        slotSyncThumbnailIconSize();
+        m_wdgLayerBox->listLayers->viewport()->update();
+    }
+}
+#endif
 
 void LayerBox::notifyImageDeleted()
 {
