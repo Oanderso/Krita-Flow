@@ -72,6 +72,9 @@ public:
     boost::optional<QRect> updateRect;
 #if KRITA_QT_HAS_UPDATE_COMPRESSION_PATCH
     bool shouldSkipRenderingPass = false;
+#ifdef Q_OS_ANDROID
+    boost::optional<QRect> pendingRetry;
+#endif
 #endif
     QRect canvasImageDirtyRect;
     KisOpenGLCanvasRenderer *renderer;
@@ -307,6 +310,21 @@ void KisOpenGLCanvas2::paintEvent(QPaintEvent *e)
         d->shouldSkipRenderingPass = true;
         QOpenGLWidget::paintEvent(e);
         d->shouldSkipRenderingPass = false;
+#ifdef Q_OS_ANDROID
+        // Keep a busy GPU from causing a zero-delay repaint loop. Merge damage
+        // received during the retry interval, including full-canvas requests.
+        const QRect dirty = d->updateRect->isEmpty() ? rect() : *d->updateRect;
+        if (d->pendingRetry) {
+            *d->pendingRetry |= dirty;
+        } else {
+            d->pendingRetry = dirty;
+            QTimer::singleShot(8, this, [this] {
+                const QRect pending = *d->pendingRetry;
+                d->pendingRetry = boost::none;
+                if (isVisible()) update(pending);
+            });
+        }
+#else
         QTimer::singleShot(0, this,
             [this, updateRect = *d->updateRect] () {
                 if (updateRect.isEmpty()) {
@@ -315,6 +333,7 @@ void KisOpenGLCanvas2::paintEvent(QPaintEvent *e)
                     this->update(updateRect);
                 }
             });
+#endif
     } else
 #endif
     {

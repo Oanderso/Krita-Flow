@@ -22,6 +22,7 @@
 
 #ifdef Q_OS_ANDROID
 #include "KisSupporterBundlesDialog.h"
+#include "ResourceImporter.h"
 #endif
 
 class ResourceManager::Private {
@@ -47,6 +48,12 @@ ResourceManager::ResourceManager(QObject *parent, const QVariantList &)
     connect(action, SIGNAL(triggered()), this, SLOT(slotManageResources()));
 
 #ifdef Q_OS_ANDROID
+    action = new KisAction(i18n("Import Brushes and Bundles..."), this);
+    addAction("flow_import_resources", action);
+    connect(action, &QAction::triggered, this, [] {
+        ResourceImporter importer(qApp->activeWindow());
+        importer.importResources();
+    });
     action = new KisAction(i18n("Get More Resources..."), this);
     addAction("manage_supporter_bundles", action);
     connect(action, &QAction::triggered, this, &ResourceManager::slotManageSupporterBundles);

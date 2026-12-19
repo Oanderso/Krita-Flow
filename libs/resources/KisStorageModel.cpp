@@ -466,7 +466,7 @@ bool KisStorageModel::importStorageInternal(const QString &filename,
     }
 
     if (data.isEmpty()) {
-        QFile::copy(filename, newLocation);
+        if (!QFile::copy(filename, newLocation)) return false;
     } else {
         QSaveFile f(newLocation);
         // If the user selects a custom resource location, atomic renames may
@@ -484,13 +484,16 @@ bool KisStorageModel::importStorageInternal(const QString &filename,
             return false;
         }
 
-        f.commit();
+        if (!f.commit()) return false;
     }
 
     // 2. Add the bundle as a storage/update database
     KisResourceStorageSP storage = QSharedPointer<KisResourceStorage>::create(newLocation);
     KIS_ASSERT(!storage.isNull());
-    if (storage.isNull()) { return false; }
+    if (storage.isNull() || !storage->valid()) {
+        QFile::remove(newLocation);
+        return false;
+    }
     if (!KisResourceLocator::instance()->addStorage(newLocation, storage)) {
         qWarning() << "Could not add bundle to the storages" << newLocation;
         return false;

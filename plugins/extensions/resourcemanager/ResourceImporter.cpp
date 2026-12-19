@@ -5,6 +5,11 @@
  */
 
 #include "ResourceImporter.h"
+#ifdef Q_OS_ANDROID
+#include <KisAndroidUtils.h>
+#include <QTemporaryDir>
+#include <QDir>
+#endif
 
 #include <QItemSelection>
 #include <QPainter>
@@ -120,6 +125,22 @@ void ResourceImporter::importResources(QString startPath)
     dialog.setCaption(i18nc("Resource Importer file dialog title", "Import Resources and Resource Libraries"));
     dialog.setMimeTypeFilters(m_allMimetypes);
     QStringList filenames = dialog.filenames();
+#ifdef Q_OS_ANDROID
+    QTemporaryDir staged;
+    QStringList local;
+    int index = 0;
+    for (const auto &source : filenames) {
+        if (!source.startsWith("content://")) { local.append(source); continue; }
+        const QString directory = staged.filePath(QString::number(index++));
+        const QString path = staged.isValid() && QDir().mkpath(directory)
+            ? KisAndroidUtils::stageResource(source,directory) : QString();
+        if (path.isEmpty()) {
+            QMessageBox::warning(m_widgetParent, i18n("Import Resources"),
+                i18n("Could not read a selected resource. Check that it is downloaded and there is enough storage."));
+        } else local.append(path);
+    }
+    filenames = local;
+#endif
 
 
     if (debug) qCritical() << "All filenames: " << filenames;
@@ -167,8 +188,10 @@ void ResourceImporter::importResources(QString startPath)
                 }
                 */
             }
-            if (skip || !KisStorageModel::instance()->importStorage(filenames[i], importMode)) {
+            if (skip || !KisStorageModel::instance()->canImportStorage(filenames[i])) {
                 failedFiles[StorageAlreadyExists] << filenames[i];
+            } else if (!KisStorageModel::instance()->importStorage(filenames[i], importMode)) {
+                failedFiles[ResourceCannotBeLoaded] << filenames[i];
             } else {
                 successfullyImportedFiles << filenames[i];
             }
@@ -309,10 +332,12 @@ void ResourceImporter::prepareTypesMaps()
     for (int i = 0; i < resourceTypes.count(); i++) {
         QStringList mime = KisResourceLoaderRegistry::instance()->mimeTypes(resourceTypes[i]);
 
+#ifndef Q_OS_ANDROID
         // remove mypaint brushes for now, because we'd need to figure out an UX for them
         // probably 1) remove all the _prev.png files from a list to import as patterns or brush tips
         // and 2) when importing a .myb file, find a proper .png file alongside it to import together
         mime.removeAll("application/x-mypaint-brush");
+#endif
 
         m_mimetypeForResourceType.insert(resourceTypes[i], mime);
         mimetypes << mime;

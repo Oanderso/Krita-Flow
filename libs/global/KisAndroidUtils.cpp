@@ -35,6 +35,22 @@ void performInitialSetup()
     }
 }
 
+QString stageResource(const QString &source, const QString &directory)
+{
+    if (!source.startsWith(QStringLiteral("content://"))) return source;
+    if (directory.isEmpty()) return {};
+    const auto activity = QJniObject::callStaticObjectMethod("org/qtproject/qt5/android/QtNative",
+                                                            "activity", "()Landroid/app/Activity;");
+    if (!activity.isValid()) return {};
+    const auto input = QJniObject::fromString(source);
+    const auto target = QJniObject::fromString(directory);
+    const auto path = activity.callObjectMethod("stageFlowResource",
+        "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+        input.object<jstring>(), target.object<jstring>());
+    clearJniException(QStringLiteral("staging Android resource"));
+    return path.isValid() ? path.toString() : QString();
+}
+
 bool looksLikeXiaomiDevice()
 {
     // The device isn't going to change, so let's cache the slow JNI call.

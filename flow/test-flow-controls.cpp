@@ -80,4 +80,64 @@ int main(int argc, char **argv)
         assert(color.red()==color.green() && color.green()==color.blue());
     }
     std::cout << "Drag bounds, grip rendering, panel alpha and neutral slider passed\n";
+    QFrame rail;
+    rail.setObjectName("FlowSurface");
+    FlowControls::styleRail(&rail);
+    QVBoxLayout stack(&rail);
+    stack.setSpacing(3);
+    stack.addWidget(FlowControls::handle(&rail,"Move"));
+    for (const auto &caption : {QString("Size\n35 px"),QString("Opacity\n68%")}) {
+        auto *text = new QLabel(caption,&rail);
+        text->setAlignment(Qt::AlignCenter);
+        text->setFixedSize(56,34);
+        stack.addWidget(text);
+        auto *control = new QSlider(Qt::Vertical,&rail);
+        control->setValue(55);
+        stack.addWidget(control,1);
+    }
+    rail.show();
+    for (int i=0;i<12;++i) {
+        bool vertical = i%2==0;
+        FlowControls::orient(&stack,vertical,true);
+        rail.resize(vertical ? QSize(60,480) : QSize(480,60));
+        app.processEvents();
+        assert(stack.count()==5);
+        for (int n=0;n<stack.count();++n) {
+            auto *w = stack.itemAt(n)->widget();
+            QRect r=w->geometry();
+            assert(rail.rect().contains(r));
+            assert((vertical ? r.y()+r.height() : r.x()+r.width())<=480);
+            assert((vertical ? r.x()*2+r.width() : r.y()*2+r.height())==60);
+            if (auto *slider = qobject_cast<QSlider*>(w)) {
+                assert(slider->orientation()==(vertical ? Qt::Vertical : Qt::Horizontal));
+                assert((vertical ? r.height() : r.width())>130);
+            }
+        }
+        if (argc>1 && i<2) rail.grab().save(QString::fromLocal8Bit(argv[1])+(vertical?"/v.png":"/h.png"));
+    }
+    std::cout << "12 brush rail rotations and centered controls passed\n";
+    for (int count : {4,7}) {
+        QFrame bar;
+        QHBoxLayout buttons(&bar);
+        buttons.setSpacing(3);
+        for (int n=0; n<count; ++n) {
+            auto *item = new QToolButton(&bar);
+            item->setFixedSize(FlowControls::buttonSize,FlowControls::buttonSize);
+            buttons.addWidget(item);
+        }
+        bar.show();
+        app.processEvents();
+        for (bool vertical : {true,false,true,false}) {
+            FlowControls::orient(&buttons,vertical,false);
+            bar.adjustSize();
+            buttons.activate();
+            assert((vertical ? bar.width() : bar.height())==FlowControls::thickness);
+            for (int n=0; n<count; ++n) {
+                const QRect r = buttons.itemAt(n)->geometry();
+                assert(r.size()==QSize(46,46));
+                assert((vertical ? r.x() : r.y())==7);
+            }
+        }
+    }
+    std::cout << "File and tool bar centering passed in both orientations\n";
 }

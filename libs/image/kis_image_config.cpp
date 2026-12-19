@@ -605,7 +605,12 @@ void KisImageConfig::setFrameRenderingTimeout(int value)
 
 int KisImageConfig::fpsLimit(bool defaultValue) const
 {
-    int limit = defaultValue ? 100 : m_config.readEntry("fpsLimit", 100);
+#ifdef Q_OS_ANDROID
+    constexpr int defaultLimit = 60;
+#else
+    constexpr int defaultLimit = 100;
+#endif
+    int limit = defaultValue ? defaultLimit : m_config.readEntry("fpsLimit", defaultLimit);
     return limit > 0 ? limit : 1;
 }
 

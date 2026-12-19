@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include <QFrame>
+#include <QBoxLayout>
+#include <QLabel>
 #include <QVariant>
 #include <QPainter>
 #include <QSlider>
@@ -8,6 +10,32 @@
 
 namespace FlowControls {
 constexpr int bottom = 18;
+constexpr int thickness = 60;
+constexpr int buttonSize = 46;
+
+inline void orient(QBoxLayout *layout, bool vertical, bool brushRail)
+{
+    layout->setDirection(vertical ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    const int padding = (thickness-buttonSize)/2;
+    if (brushRail) {
+        if (vertical) layout->setContentsMargins(2,4,2,14);
+        else layout->setContentsMargins(4,2,14,2);
+    } else layout->setContentsMargins(padding,padding,padding,padding);
+    for (int i=0;i<layout->count();++i) {
+        auto *w = layout->itemAt(i)->widget();
+        if (!w) continue;
+        if (auto *slider = qobject_cast<QSlider*>(w)) {
+            slider->setOrientation(vertical ? Qt::Vertical : Qt::Horizontal);
+            slider->setMinimumSize(vertical ? QSize(48,30) : QSize(30,48));
+            slider->setMaximumSize(vertical ? QSize(48,QWIDGETSIZE_MAX) : QSize(QWIDGETSIZE_MAX,48));
+            slider->setSizePolicy(vertical ? QSizePolicy::Fixed : QSizePolicy::Expanding,
+                                  vertical ? QSizePolicy::Expanding : QSizePolicy::Fixed);
+        }
+        layout->setAlignment(w,vertical ? Qt::AlignHCenter : Qt::AlignVCenter);
+    }
+    layout->invalidate();
+    layout->activate();
+}
 
 inline QToolButton *handle(QWidget *parent, const QString &title)
 {
@@ -16,7 +44,7 @@ inline QToolButton *handle(QWidget *parent, const QString &title)
     b->setToolTip(title);
     b->setFocusPolicy(Qt::NoFocus);
     b->setProperty("flow", true);
-    b->setFixedSize(38, 38);
+    b->setFixedSize(buttonSize, buttonSize);
     QPixmap dots(48, 48);
     dots.fill(Qt::transparent);
     QPainter p(&dots);
@@ -41,6 +69,10 @@ inline void styleRail(QFrame *rail)
         "QToolButton:pressed { background:#666; }"
         "QSlider { background:transparent; }"
         "QSlider::groove:vertical {width:6px;background:#777;border-radius:3px;}"
+        "QSlider::groove:horizontal {height:6px;background:#777;border-radius:3px;}"
+        "QSlider::sub-page:horizontal {background:#ddd;border-radius:3px;}"
+        "QSlider::add-page:horizontal {background:#777;border-radius:3px;}"
+        "QSlider::handle:horizontal {width:24px;margin:-9px 0;background:white;border-radius:12px;}"
         "QSlider::sub-page:vertical {background:#777;border-radius:3px;}"
         "QSlider::add-page:vertical {background:#ddd;border-radius:3px;}"
         "QSlider::handle:vertical {height:24px;margin:0 -9px;background:white;border-radius:12px;}"));

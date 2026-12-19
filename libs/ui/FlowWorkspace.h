@@ -5,6 +5,7 @@
 #include "FlowMode.h"
 #include "FlowBrushChips.h"
 #include "FlowControls.h"
+#include <KoCanvasResourcesIds.h>
 #include "FlowReferences.h"
 #include <QElapsedTimer>
 #include <QApplication>
@@ -73,7 +74,7 @@ class FlowWorkspace final : public QObject
     bool leftVertical = false, rightVertical = false, railVertical = true;
     QElapsedTimer gripTap;
     QPointer<QToolButton> lastGrip;
-    QPoint dragOffset;
+    QPoint dragOffset, gripStart;
     bool dragging = false;
     bool hadDocument = false;
     FlowMode mode;
@@ -219,6 +220,7 @@ class FlowWorkspace final : public QObject
                     {"file_new",FlowIcons::New},{"file_open",FlowIcons::Open},{"file_close",FlowIcons::Close},
                     {"file_save",FlowIcons::Save},{"file_save_as",FlowIcons::SaveAs},
                     {"import_layer_as_paint_layer",FlowIcons::Import},{"options_configure",FlowIcons::Settings},
+                    {"flow_import_resources",FlowIcons::Brush},{"manage_bundles",FlowIcons::Layers},
                     {"flow_swap_workspace",FlowIcons::Classic}
                 };
                 b->setIcon(FlowIcons::icon(symbols.value(QString::fromLatin1(id),FlowIcons::Open)));
@@ -249,6 +251,8 @@ class FlowWorkspace final : public QObject
                 closePanel();
                 keyboard();
             });
+            add("flow_import_resources",i18n("Import Brushes"));
+            add("manage_bundles",i18n("Libraries"));
             add("flow_swap_workspace",i18n("Classic"));
         } else {
             connect(tile(i18n("Brush")), &QToolButton::clicked, this, [this] {
@@ -364,13 +368,8 @@ class FlowWorkspace final : public QObject
     {
         auto *layout = qobject_cast<QBoxLayout*>(bar->layout());
         if (!layout) return;
-        layout->setDirection(vertical ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-        if (bar == rail) {
-            const auto orientation = vertical ? Qt::Vertical : Qt::Horizontal;
-            sizeSlider->setOrientation(orientation);
-            opacitySlider->setOrientation(orientation);
-        }
-        bar->adjustSize();
+        FlowControls::orient(layout,vertical,bar==rail);
+        if (bar!=rail) bar->adjustSize();
     }
 
     void toggleOrientation(QToolButton *g)
@@ -383,7 +382,7 @@ class FlowWorkspace final : public QObject
 
     QRect travel(QWidget *bar) const
     {
-        const int top = bar == rail ? right->geometry().bottom()+8 : 8;
+        const int top = bar == rail && !rightVertical && !toolMoved ? right->geometry().bottom()+8 : 8;
         return QRect(0,top,qMax(0,win->width()-bar->width()),
                      qMax(0,win->height()-top-bar->height()-FlowControls::bottom));
     }
@@ -405,19 +404,19 @@ class FlowWorkspace final : public QObject
         if (QRect(filePoint,left->size()).intersects(right->geometry().adjusted(-5,0,5,5)))
             filePoint.setY(right->geometry().bottom()+6);
         left->move(filePoint);
-        const int top = right->geometry().bottom()+8;
+        const int top = travel(rail).y();
         if (railVertical)
-            rail->resize(60,qMin(480,qMax(180,win->height()-top-FlowControls::bottom)));
+            rail->resize(FlowControls::thickness,qMin(480,qMax(180,win->height()-top-FlowControls::bottom)));
         else
-            rail->resize(qMin(480,qMax(180,win->width()-16)),60);
+            rail->resize(qMin(480,qMax(180,win->width()-16)),FlowControls::thickness);
         auto railPoint = FlowControls::restore(position,travel(rail));
         if (QRect(railPoint,rail->size()).intersects(left->geometry())) {
             const int below = left->geometry().bottom()+7;
             if (below < top+80 && win->height()-below-FlowControls::bottom >= 180) {
                 if (railVertical)
-                    rail->resize(60,qMin(480,win->height()-below-FlowControls::bottom));
+                    rail->resize(FlowControls::thickness,qMin(480,win->height()-below-FlowControls::bottom));
                 else
-                    rail->resize(qMin(480,win->width()-16),60);
+                    rail->resize(qMin(480,win->width()-16),FlowControls::thickness);
                 railPoint.setY(below);
             } else {
                 railPoint.setX(left->geometry().right()+rail->width()+6 < win->width()
@@ -547,7 +546,6 @@ class FlowWorkspace final : public QObject
         if (show) {
             maximum = qMax(1.0,double(KisImageConfig(true).maxBrushSize()));
             syncBrush();
-            refresh.start(125);
             place();
         } else refresh.stop();
     }
@@ -659,23 +657,31 @@ class FlowWorkspace final : public QObject
                                                : QStringLiteral("Flow/toolBar"));
             if (e->type()==QEvent::MouseButtonPress || e->type()==QEvent::MouseButtonDblClick) {
                 closePanel();
+                gripStart = static_cast<QMouseEvent*>(e)->globalPos();
                 dragging = true;
                 dragOffset = static_cast<QMouseEvent*>(e)->globalPos()-bar->mapToGlobal(QPoint());
                 return true;
             }
             if (dragging && (e->type()==QEvent::MouseMove || e->type()==QEvent::MouseButtonRelease)) {
-                QPoint p = win->mapFromGlobal(static_cast<QMouseEvent*>(e)->globalPos()-dragOffset);
-                saved = FlowControls::normalized(p,travel(bar));
-                place();
+                const auto global = static_cast<QMouseEvent*>(e)->globalPos();
+                const bool moved = (global-gripStart).manhattanLength() >= QApplication::startDragDistance();
+                if (moved) {
+                    lastGrip.clear();
+                    toolMoved = toolMoved || obj==toolGrip;
+                    saved = FlowControls::normalized(win->mapFromGlobal(global-dragOffset),travel(bar));
+                    place();
+                }
                 if (e->type()==QEvent::MouseButtonRelease) {
                     dragging = false;
-                    if (lastGrip==handle && gripTap.isValid() &&
-                        gripTap.elapsed()<=qMax(300,QApplication::doubleClickInterval()))
+                    if (moved) QSettings().setValue(key,saved);
+                    else if (lastGrip==handle && gripTap.isValid() &&
+                             gripTap.elapsed()<=qMax(300,QApplication::doubleClickInterval())) {
+                        lastGrip.clear();
                         toggleOrientation(handle);
-                    lastGrip=handle;
-                    gripTap.start();
-                    toolMoved = toolMoved || obj==toolGrip;
-                    QSettings().setValue(key,saved);
+                    } else {
+                        lastGrip=handle;
+                        gripTap.start();
+                    }
                 }
                 return true;
             }
@@ -706,7 +712,7 @@ public:
         shield->installEventFilter(this);
         auto bar = [](QWidget *parent) {
             auto *l = new QHBoxLayout(parent);
-            l->setContentsMargins(5,5,5,5);
+            l->setContentsMargins(7,7,7,7);
             l->setSpacing(3);
             return l;
         };
@@ -812,24 +818,34 @@ public:
 
         auto *stack = new QVBoxLayout(rail);
         FlowControls::styleRail(rail);
-        stack->setContentsMargins(2,2,2,16);
         stack->setSpacing(3);
         grip = FlowControls::handle(rail,i18n("Move brush controls"));
         grip->installEventFilter(this);
         stack->addWidget(grip,0,Qt::AlignHCenter);
         auto slider = [&](const QString &name, QLabel *&value, int limit) {
-            stack->addWidget(label(rail,name));
-            value = label(rail,QString());
-            stack->addWidget(value);
+            auto *caption = new QWidget(rail);
+            auto *lines = new QVBoxLayout(caption);
+            lines->setContentsMargins(0,0,0,0);
+            lines->setSpacing(1);
+            caption->setFixedSize(56,34);
+            lines->addWidget(label(caption,name));
+            value = label(caption,QString());
+            lines->addWidget(value);
+            stack->addWidget(caption);
             auto *s = new QSlider(Qt::Vertical,rail);
             s->setAccessibleName(name);
             s->setRange(0,limit);
-            s->setFixedWidth(48);
             stack->addWidget(s,1,Qt::AlignHCenter);
             return s;
         };
         sizeSlider = slider(i18n("Size"),sizeValue,1000);
         opacitySlider = slider(i18n("Opacity"),opacityValue,100);
+        for (auto *group : {left,right}) {
+            for (auto *item : group->findChildren<QToolButton*>(QString(),Qt::FindDirectChildrenOnly))
+                item->setFixedSize(FlowControls::buttonSize,FlowControls::buttonSize);
+            orient(group,false);
+        }
+        orient(rail,true);
         auto bind = [this](QSlider *s) {
             connect(s,&QSlider::actionTriggered,this,[this,s](int) {
                 if (!manager->document()) return;
@@ -842,7 +858,27 @@ public:
         bind(sizeSlider);
         bind(opacitySlider);
         position = QSettings().value("Flow/rail",QPointF(0.015,0.5)).toPointF();
+        // Coalesce only changes that affect visible controls. No periodic idle wakeups.
+        refresh.setSingleShot(true);
+        refresh.setInterval(32);
+        auto requestRefresh = [this] {
+            if (rail->isVisible() && qApp->applicationState()==Qt::ApplicationActive && !refresh.isActive())
+                refresh.start();
+        };
         connect(&refresh,&QTimer::timeout,this,&FlowWorkspace::syncBrush);
+        connect(manager->canvasResourceProvider()->resourceManager(),
+                &KoCanvasResourceProvider::canvasResourceChanged,this,[requestRefresh](int key,const QVariant &) {
+            if (key==KoCanvasResource::Size || key==KoCanvasResource::Opacity ||
+                key==KoCanvasResource::ForegroundColor || key==KoCanvasResource::EraserMode ||
+                key==KoCanvasResource::CurrentPaintOpPreset) requestRefresh();
+        });
+        connect(KoToolManager::instance(),&KoToolManager::changedTool,this,requestRefresh);
+        for (auto *slider : {sizeSlider,opacitySlider})
+            connect(slider,&QSlider::sliderReleased,this,requestRefresh);
+        connect(qApp,&QGuiApplication::applicationStateChanged,this,[this,requestRefresh](Qt::ApplicationState state) {
+            if (state==Qt::ApplicationActive) requestRefresh();
+            else refresh.stop();
+        });
         win->installEventFilter(this);
         auto *hide = new QAction(i18n("Toggle Flow controls"),win);
         win->actionCollection()->addAction("flow_hide_controls",hide);
