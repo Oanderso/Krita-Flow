@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
-#include <KisResourceCacheDb.h>
+#include <KisResourceModel.h>
 #include <KisResourceTypes.h>
 #include <KisTagModel.h>
 #include <KisTagResourceModel.h>
@@ -62,8 +62,12 @@ inline void imported(QWidget *parent, const QString &filename)
     const QString pack = QFileInfo(filename).fileName();
     Brushes brushes;
     for (const QString &type : {ResourceType::PaintOpPresets,ResourceType::Brushes}) {
-        const auto ids = KisResourceCacheDb::resourcesForStorage(type,pack);
-        if (!ids.isEmpty()) brushes.insert(type,ids);
+        KisResourceModel resources(type);
+        for (int row=0; row<resources.rowCount(); ++row) {
+            const auto index = resources.index(row,0);
+            if (index.data(Qt::UserRole+KisAbstractResourceModel::Location).toString()==pack)
+                brushes[type].append(index.data(Qt::UserRole+KisAbstractResourceModel::Id).toInt());
+        }
     }
     if (!brushes.isEmpty()) apply(parent,brushes,pack);
 }
