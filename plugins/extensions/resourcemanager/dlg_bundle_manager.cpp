@@ -23,6 +23,7 @@
 #include <KoFileDialog.h>
 #ifdef Q_OS_ANDROID
 #include <KisAndroidUtils.h>
+#include <FlowBrushTags.h>
 #include <QTemporaryDir>
 #include <QMessageBox>
 #include <KisStorageModel.h>
@@ -298,6 +299,11 @@ void DlgBundleManager::addBundle()
             KIS_ASSERT(!storage.isNull());
             if (!KisResourceLocator::instance()->addStorage(newLocation, storage)) {
                 qWarning() << "Could not add bundle to the storages" << newLocation;
+#ifdef Q_OS_ANDROID
+            } else {
+                cursorLock.unlock();
+                FlowBrushTags::imported(this,newLocation);
+#endif
             }
         }
     }

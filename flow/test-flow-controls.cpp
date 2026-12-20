@@ -50,7 +50,7 @@ int main(int argc, char **argv)
     assert(send(QEvent::MouseButtonRelease,Qt::LeftButton,10));
     assert(!send(QEvent::MouseButtonDblClick,Qt::LeftButton,100));
     assert(edits==1);
-    std::cout << "18 icon renders, middle toggles, pan fallback and reference hit tests passed\n";
+    std::cout << "22 icon renders, middle toggles, pan fallback and reference hit tests passed\n";
     for (const QRect bounds : {QRect(0,8,1200,720), QRect(0,76,290,120), QRect(0,8,0,0)}) {
         const QPoint end = bounds.topLeft() + QPoint(bounds.width(),bounds.height());
         for (auto p : {bounds.topLeft(),bounds.topLeft() + QPoint(bounds.width()/2,bounds.height()/2),end}) {
@@ -79,6 +79,8 @@ int main(int argc, char **argv)
         const auto color = image.pixelColor(30,y);
         assert(color.red()==color.green() && color.green()==color.blue());
     }
+    assert(image.pixelColor(11,200).red()>245);
+    assert(image.pixelColor(37,90).red()>90);
     std::cout << "Drag bounds, grip rendering, panel alpha and neutral slider passed\n";
     QFrame rail;
     rail.setObjectName("FlowSurface");

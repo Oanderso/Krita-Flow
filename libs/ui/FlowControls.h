@@ -26,8 +26,8 @@ inline void orient(QBoxLayout *layout, bool vertical, bool brushRail)
         if (!w) continue;
         if (auto *slider = qobject_cast<QSlider*>(w)) {
             slider->setOrientation(vertical ? Qt::Vertical : Qt::Horizontal);
-            slider->setMinimumSize(vertical ? QSize(48,30) : QSize(30,48));
-            slider->setMaximumSize(vertical ? QSize(48,QWIDGETSIZE_MAX) : QSize(QWIDGETSIZE_MAX,48));
+            slider->setMinimumSize(vertical ? QSize(52,48) : QSize(48,52));
+            slider->setMaximumSize(vertical ? QSize(52,QWIDGETSIZE_MAX) : QSize(QWIDGETSIZE_MAX,52));
             slider->setSizePolicy(vertical ? QSizePolicy::Fixed : QSizePolicy::Expanding,
                                   vertical ? QSizePolicy::Expanding : QSizePolicy::Fixed);
         }
@@ -68,14 +68,14 @@ inline void styleRail(QFrame *rail)
         "QToolButton { background:transparent;border:none; }"
         "QToolButton:pressed { background:#666; }"
         "QSlider { background:transparent; }"
-        "QSlider::groove:vertical {width:6px;background:#777;border-radius:3px;}"
-        "QSlider::groove:horizontal {height:6px;background:#777;border-radius:3px;}"
-        "QSlider::sub-page:horizontal {background:#ddd;border-radius:3px;}"
-        "QSlider::add-page:horizontal {background:#777;border-radius:3px;}"
-        "QSlider::handle:horizontal {width:24px;margin:-9px 0;background:white;border-radius:12px;}"
-        "QSlider::sub-page:vertical {background:#777;border-radius:3px;}"
-        "QSlider::add-page:vertical {background:#ddd;border-radius:3px;}"
-        "QSlider::handle:vertical {height:24px;margin:0 -9px;background:white;border-radius:12px;}"));
+        "QSlider::groove:vertical {width:18px;background:#777;border-radius:9px;}"
+        "QSlider::groove:horizontal {height:18px;background:#777;border-radius:9px;}"
+        "QSlider::sub-page:horizontal {background:#ddd;border-radius:9px;}"
+        "QSlider::add-page:horizontal {background:#777;border-radius:9px;}"
+        "QSlider::handle:horizontal {width:44px;margin:-13px 0;background:white;border-radius:22px;}"
+        "QSlider::sub-page:vertical {background:#777;border-radius:9px;}"
+        "QSlider::add-page:vertical {background:#ddd;border-radius:9px;}"
+        "QSlider::handle:vertical {height:44px;margin:0 -13px;background:white;border-radius:22px;}"));
 }
 
 inline QPointF normalized(QPoint point, const QRect &bounds)

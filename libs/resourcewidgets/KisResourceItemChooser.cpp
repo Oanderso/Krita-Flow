@@ -36,6 +36,7 @@
 #include <KoFileDialog.h>
 #ifdef Q_OS_ANDROID
 #include <KisAndroidUtils.h>
+#include <FlowBrushTags.h>
 #include <QTemporaryDir>
 #include <QMessageBox>
 #include <KisStorageModel.h>
@@ -356,6 +357,8 @@ void KisResourceItemChooser::slotButtonClicked(int button)
             if (ext == "bundle" || ext == "abr" || ext == "asl") {
                 if (!KisStorageModel::instance()->importStorage(filename,KisStorageModel::None))
                     QMessageBox::warning(this,i18n("Import"),i18n("The library is invalid, already installed or could not be copied."));
+                else
+                    FlowBrushTags::imported(this,filename);
                 continue;
             }
 #endif

@@ -422,7 +422,7 @@ opacity. Other readers that ignore this extension may show a hidden reference.
 
 ### Preset editing, layer previews and gesture feedback
 
-FlowWorkspace attaches FlowBrushChips to the native preset list only while borrowing its panel. FlowBrushTap counts completed taps on the same resource. The third triggers show_brush_editor after the panel closes. A 450 ms hold starts a move with a preview and highlighted target. Moving early scrolls. KisTagFilterResourceProxyModel uses Flow/presetOrder in QSettings to rank saved filenames and bundle names, keeping filtered-out resources in the full catalog. Classic keeps its default sorting.
+FlowWorkspace attaches FlowBrushChips to the native preset list only while borrowing its panel. FlowBrushTap counts completed taps on the same resource. The third triggers show_brush_editor after the panel closes. A 450 ms stationary hold toggles selection by resource ID. FlowBrushTags uses native tag models for bulk assignment and prompts after library import for the presets and tips in that storage. Back cancels selection. Move Brushes enables drag to insert with edge scrolling and a highlighted destination. Outside move mode, dragging scrolls. KisTagFilterResourceProxyModel uses Flow/presetOrder in QSettings to rank saved filenames and bundle names, keeping filtered-out resources in the full catalog. Classic keeps its default sorting.
 
 The borrowed Layers widget is visible while its parent dock is hidden. LayerBox::setFlowPanelVisible reconnects the node model to the active canvas idle tasks and releases it on close. The original dock visibility path remains available.
 
@@ -446,6 +446,6 @@ contents. MyPaint presets use the installed MyPaint loader, without requiring a
 separate preview PNG. Brush tips are distinct from complete painting presets.
 
 FlowControls::orient changes the existing layout and resets slider constraints on
-each axis change. All three bars use a 60-unit cross axis. Android defaults to a
+each axis change. All three bars use a 60-unit cross axis, with 18-unit tracks and 44-unit handles on the brush rail. Android defaults to a
 60 FPS canvas limit when no explicit value is saved. On builds with Qt update
 compression, a busy GPU gets one pending retry after 8 ms with combined damage.

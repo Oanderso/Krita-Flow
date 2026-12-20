@@ -5,7 +5,7 @@
 #include <QPainterPath>
 
 namespace FlowIcons {
-enum Symbol { Brush, Eraser, Fill, Tools, Layers, References, New, Open, Close, Save,
+enum Symbol { Brush, Eraser, Fill, Gradient, Transform, Lasso, Move, Tools, Layers, References, New, Open, Close, Save,
               SaveAs, Import, Reference, Settings, Keyboard, Classic, Trash, Done };
 
 inline QIcon icon(Symbol symbol)
@@ -38,6 +38,35 @@ inline QIcon icon(Symbol symbol)
         path({{2,12},{11,3},{20,12},{11,21},{2,12}});
         line(3,12,19,12); line(5,2,11,9);
         p.setBrush(p.pen().color()); p.drawEllipse(QRectF(18,16,3,4)); break;
+    case Gradient: {
+        QLinearGradient ramp(3,0,21,0);
+        ramp.setColorAt(0,QColor(50,50,50));
+        ramp.setColorAt(1,Qt::white);
+        p.setBrush(ramp);
+        box(3,5,18,14);
+        break;
+    }
+    case Transform:
+        box(5,5,14,14);
+        p.setBrush(Qt::white);
+        for (int x : {3,17}) for (int y : {3,17}) box(x,y,4,4);
+        break;
+    case Lasso: {
+        QPainterPath loop;
+        loop.moveTo(9,21);
+        loop.cubicTo(2,19,15,12,9,12);
+        loop.cubicTo(-6,14,13,-3,20,7);
+        loop.cubicTo(25,16,9,20,6,15);
+        p.drawPath(loop);
+        break;
+    }
+    case Move:
+        line(2,12,22,12); line(12,2,12,22);
+        path({{5,9},{2,12},{5,15}});
+        path({{19,9},{22,12},{19,15}});
+        path({{9,5},{12,2},{15,5}});
+        path({{9,19},{12,22},{15,19}});
+        break;
     case Tools:
         for (int x : {3,14}) for (int y : {3,14}) box(x,y,7,7);
         break;

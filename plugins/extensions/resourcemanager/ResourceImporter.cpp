@@ -7,6 +7,7 @@
 #include "ResourceImporter.h"
 #ifdef Q_OS_ANDROID
 #include <KisAndroidUtils.h>
+#include <FlowBrushTags.h>
 #include <QTemporaryDir>
 #include <QDir>
 #endif
@@ -194,6 +195,9 @@ void ResourceImporter::importResources(QString startPath)
                 failedFiles[ResourceCannotBeLoaded] << filenames[i];
             } else {
                 successfullyImportedFiles << filenames[i];
+#ifdef Q_OS_ANDROID
+                FlowBrushTags::imported(m_widgetParent,filenames[i]);
+#endif
             }
 
         } else if (m_zipMimetypes.contains(mimetype)) {

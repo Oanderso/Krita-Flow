@@ -10,6 +10,7 @@
 
 #include <QWidget>
 #include <QPointer>
+#include <QSet>
 
 #include <KoResource.h>
 #include <KoID.h>
@@ -55,6 +56,9 @@ public:
     void showTaggingBar(bool show);
 
     KisResourceItemChooser *itemChooser();
+#ifdef Q_OS_ANDROID
+    void setMarkedPresets(const QSet<int> &ids);
+#endif
 
     void setPresetFilter(const QString& paintOpId);
 

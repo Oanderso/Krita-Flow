@@ -5,7 +5,12 @@
 #include <KisResourceItemChooser.h>
 #include <KisResourceItemListView.h>
 #include <KisTagFilterResourceProxyModel.h>
+#include <FlowBrushTags.h>
 #include <QApplication>
+#include <QKeyEvent>
+#include <QPushButton>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QMouseEvent>
@@ -18,11 +23,16 @@
 #include <functional>
 
 // Only attached while Flow borrows the native preset grid.
-class FlowBrushChips final : public QObject
+class FlowBrushChips final : public QObject, private FlowBrushPress
 {
     QPointer<KisResourceItemListView> view;
     QPointer<KisTagFilterResourceProxyModel> model;
     QPointer<QLabel> ghost, marker;
+    QPointer<KisPresetChooser> chooser;
+    QPointer<QWidget> commands;
+    QPointer<QPushButton> moveButton, tagButton, cancelButton;
+    QSet<int> marked;
+    bool consumingBack = false;
     QPersistentModelIndex source;
     QPoint origin, current;
     FlowBrushTap taps;
@@ -32,7 +42,7 @@ class FlowBrushChips final : public QObject
     bool touchEnabled=false, scroller=false;
     QAbstractItemView::ScrollMode oldV{}, oldH{};
     enum Device { None, Mouse, Touch, Pen } device=None;
-    enum State { Waiting, Scrolling, Moving } state=Waiting;
+    State state=Waiting;
 
     void cancel() {
         hold.stop();
@@ -42,6 +52,33 @@ class FlowBrushChips final : public QObject
         device=None;
         source=QPersistentModelIndex();
         state=Waiting;
+    }
+    void updateSelection() {
+        if (!view || !chooser || !commands) return;
+        chooser->setMarkedPresets(marked);
+        view->viewport()->update();
+        tagButton->setVisible(!marked.isEmpty());
+        tagButton->setText(i18n("Apply Tag (%1)",marked.size()));
+        moveButton->setVisible(marked.isEmpty());
+        moveButton->setText(moveButton->isChecked() ? i18n("Done Moving") : i18n("Move Brushes"));
+        cancelButton->setVisible(!marked.isEmpty());
+    }
+    void clearSelection() {
+        cancel();
+        taps.reset();
+        marked.clear();
+        if (moveButton) moveButton->setChecked(false);
+        updateSelection();
+    }
+    void toggleMark() {
+        if (!source.isValid() || !view || !view->isVisible()) return;
+        const int id = source.data(Qt::UserRole+KisAbstractResourceModel::Id).toInt();
+        if (id<0) return;
+        state = resolve(moveButton->isChecked(),false,true);
+        if (state!=Marked) return;
+        taps.reset();
+        if (!marked.remove(id)) marked.insert(id);
+        updateSelection();
     }
     void preview() {
         if (!view || !source.isValid() || !ghost || !marker) { cancel(); return; }
@@ -65,7 +102,6 @@ class FlowBrushChips final : public QObject
     void beginMove() {
         if (!view || !model || !source.isValid() || !ghost || !view->isVisible()) { cancel(); return; }
         taps.reset();
-        state=Moving;
         const auto rect=view->visualRect(source);
         ghost->setPixmap(view->viewport()->grab(rect));
         ghost->resize(rect.size());
@@ -82,7 +118,7 @@ class FlowBrushChips final : public QObject
             if (!source.isValid()) { taps.reset(); return false; }
             device=kind;
             origin=current=pos;
-            hold.start(450);
+            if (!moveButton->isChecked()) hold.start(450);
             return true;
         }
         if (device==None) return false;
@@ -90,7 +126,8 @@ class FlowBrushChips final : public QObject
         if (state==Waiting && (pos-origin).manhattanLength()>QApplication::startDragDistance()) {
             hold.stop();
             taps.reset();
-            state=Scrolling;
+            state=resolve(moveButton->isChecked(),true,false);
+            if (state==Moving) beginMove();
         }
         if (state==Scrolling) {
             auto *v=view->verticalScrollBar();
@@ -109,7 +146,7 @@ class FlowBrushChips final : public QObject
         cancel();
         if (finished==Moving) {
             if (target.isValid() && start!=target) model->moveFlowBrush(start,target);
-        } else if (finished==Waiting && start==target) {
+        } else if (finished==Waiting && start==target && marked.isEmpty() && !moveButton->isChecked()) {
             const int id=start.data(Qt::UserRole+KisAbstractResourceModel::Id).toInt();
             const bool triple=taps.tap(id,clock.elapsed(),qMax(400,QApplication::doubleClickInterval()));
             if (view->currentIndex()!=start) view->setCurrentIndex(start);
@@ -118,8 +155,25 @@ class FlowBrushChips final : public QObject
         } else taps.reset();
         return true;
     }
-    bool eventFilter(QObject *,QEvent *event) override {
+    bool eventFilter(QObject *obj,QEvent *event) override {
         const auto type=event->type();
+        if (!view || !commands) return false;
+        if ((type==QEvent::ShortcutOverride || type==QEvent::KeyPress || type==QEvent::KeyRelease)
+                && !QApplication::activeModalWidget() && !QApplication::activePopupWidget()
+                && view->window()==QApplication::activeWindow()) {
+            const auto key=static_cast<QKeyEvent*>(event)->key();
+            if ((key==Qt::Key_Back || key==Qt::Key_Escape)
+                    && (consumingBack || !marked.isEmpty() || moveButton->isChecked())) {
+                if (type==QEvent::KeyPress) consumingBack=true;
+                if (type==QEvent::KeyRelease) {
+                    consumingBack=false;
+                    clearSelection();
+                }
+                event->accept();
+                return true;
+            }
+        }
+        if (obj!=view->viewport()) return false;
         bool used=false;
         if (type==QEvent::Hide || type==QEvent::TouchCancel || type==QEvent::WindowDeactivate) {
             cancel(); taps.reset();
@@ -147,11 +201,12 @@ public:
     FlowBrushChips() {
         clock.start();
         hold.setSingleShot(true);
-        connect(&hold,&QTimer::timeout,this,&FlowBrushChips::beginMove);
+        connect(&hold,&QTimer::timeout,this,&FlowBrushChips::toggleMark);
         connect(&edge,&QTimer::timeout,this,&FlowBrushChips::scrollEdge);
     }
-    void attach(QWidget *panel,std::function<void()> openEditor) {
-        auto *chooser=panel->findChild<KisPresetChooser*>();
+    void attach(QWidget *panel,QVBoxLayout *body,std::function<void()> openEditor) {
+        chooser=qobject_cast<KisPresetChooser*>(panel);
+        if (!chooser) chooser=panel->findChild<KisPresetChooser*>();
         if (!chooser) return;
         auto *items=chooser->itemChooser();
         view=items->itemView();
@@ -171,7 +226,30 @@ public:
         view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
         view->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
         vp->setAttribute(Qt::WA_AcceptTouchEvents);
-        vp->installEventFilter(this);
+        commands=new QWidget(body->parentWidget());
+        auto *row=new QHBoxLayout(commands);
+        row->setContentsMargins(0,0,0,0);
+        moveButton=new QPushButton(commands);
+        moveButton->setCheckable(true);
+        tagButton=new QPushButton(commands);
+        cancelButton=new QPushButton(i18n("Cancel"),commands);
+        for (auto *button : {moveButton.data(),tagButton.data(),cancelButton.data()}) {
+            button->setMinimumHeight(44);
+            row->addWidget(button);
+        }
+        body->insertWidget(0,commands);
+        commands->show();
+        connect(moveButton,&QPushButton::clicked,this,[this] {
+            taps.reset();
+            updateSelection();
+        });
+        connect(cancelButton,&QPushButton::clicked,this,&FlowBrushChips::clearSelection);
+        connect(tagButton,&QPushButton::clicked,this,[this] {
+            if (FlowBrushTags::apply(commands,{{ResourceType::PaintOpPresets,marked.values().toVector()}}))
+                clearSelection();
+        });
+        updateSelection();
+        qApp->installEventFilter(this);
         ghost=new QLabel(vp);
         marker=new QLabel(vp);
         for (auto *label : {ghost.data(),marker.data()}) {
@@ -181,14 +259,16 @@ public:
         }
     }
     void detach() {
-        cancel();
-        taps.reset();
+        qApp->removeEventFilter(this);
+        consumingBack=false;
+        clearSelection();
+        delete commands.data();
+        chooser.clear();
         edit={};
         delete ghost.data();
         delete marker.data();
         if (view) {
             auto *vp=view->viewport();
-            vp->removeEventFilter(this);
             if (scroller) KisKineticScroller::createPreconfiguredScroller(view.data());
             vp->setAttribute(Qt::WA_AcceptTouchEvents,touchEnabled);
             view->setVerticalScrollMode(oldV);

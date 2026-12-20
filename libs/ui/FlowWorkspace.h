@@ -57,6 +57,7 @@ class FlowWorkspace final : public QObject
     QWidget *shield;
     QFrame *paletteBar, *editBar;
     QToolButton *brushButton, *eraserButton, *fillButton;
+    QHash<QToolButton*,QString> directTools;
     QPointF palettePosition;
     bool paletteMoved = false;
     QElapsedTimer penPress;
@@ -324,11 +325,12 @@ class FlowWorkspace final : public QObject
         panel->show();
         place();
         if (owner && id == QStringLiteral("PresetDocker")) {
-            brushChips.attach(content.data(),[this] {
+            brushChips.attach(content.data(),body,[this] {
                 closePanel();
                 if (auto *action=win->actionCollection()->action("show_brush_editor"))
                     action->trigger();
             });
+            place();
         }
         if (owner && id == QStringLiteral("KisLayerBox"))
             QMetaObject::invokeMethod(owner.data(), "setFlowPanelVisible", Q_ARG(bool, true));
@@ -390,6 +392,17 @@ class FlowWorkspace final : public QObject
     void place()
     {
         if (rail->isHidden()) return;
+        // Keep all tools reachable on narrow phones and after a rotation.
+        auto *tools = right->layout();
+        const int extent = (rightVertical ? win->height()-FlowControls::bottom : win->width())-16;
+        const int count = tools->count();
+        const int length = qBound(24,(extent-14-(count-1)*tools->spacing())/count,FlowControls::buttonSize);
+        for (int i=0; i<count; ++i) {
+            auto *item = static_cast<QToolButton*>(tools->itemAt(i)->widget());
+            item->setFixedSize(rightVertical ? QSize(46,length) : QSize(length,46));
+            const int iconSize = qMin(25,length-6);
+            item->setIconSize(QSize(iconSize,iconSize));
+        }
         left->adjustSize();
         right->adjustSize();
         paletteBar->adjustSize();
@@ -465,6 +478,8 @@ class FlowWorkspace final : public QObject
         brushButton->setChecked(pen && !erasing);
         eraserButton->setChecked(pen && erasing);
         fillButton->setChecked(active=="KritaFill/KisToolFill");
+        for (auto it=directTools.cbegin(); it!=directTools.cend(); ++it)
+            it.key()->setChecked(active==it.value());
         if (active!="ToolReferenceImages") editBar->hide();
         double diameter = qBound(0.01,double(r->size()),maximum);
         int opacity = qRound(r->opacity()*100);
@@ -754,6 +769,21 @@ public:
         fillButton = top(FlowIcons::Fill,i18n("Fill Tool"));
         for (auto *b : {brushButton,eraserButton,fillButton})
             connect(b,&QToolButton::clicked,this,[this,b] { toolTapAction(b); });
+        auto directTool = [this,&top](FlowIcons::Symbol symbol, const QString &name, const QString &id) {
+            auto *item = top(symbol,name);
+            directTools.insert(item,id);
+            connect(item,&QToolButton::clicked,this,[this,id] {
+                closePanel();
+                lastTool.clear();
+                editBar->hide();
+                KoToolManager::instance()->switchToolRequested(id);
+                syncBrush();
+            });
+        };
+        directTool(FlowIcons::Gradient,i18n("Gradient"),QStringLiteral("KritaFill/KisToolGradient"));
+        directTool(FlowIcons::Transform,i18n("Transform"),QStringLiteral("KisToolTransform"));
+        directTool(FlowIcons::Lasso,i18n("Lasso"),QStringLiteral("KisToolSelectOutline"));
+        directTool(FlowIcons::Move,i18n("Move"),QStringLiteral("KritaTransform/KisToolMove"));
         menu(top(FlowIcons::Tools,i18n("Tools")),"tools");
         menu(top(FlowIcons::Layers,i18n("Layers")),"KisLayerBox");
         menu(top(FlowIcons::References,i18n("References")),"references");
