@@ -76,7 +76,7 @@ private:
     bool m_antialiasSelectionOutline;
     KisSelectionActionsPanel *m_selectionActionsPanel;
 
-    bool m_selectionVisibility;
+    bool m_selectionVisibility = true;
 };
 
 #endif

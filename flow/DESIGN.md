@@ -449,6 +449,15 @@ import finishes. The normal Krita storage or preset loader still validates the
 contents. MyPaint presets use the installed MyPaint loader, without requiring a
 separate preview PNG. Brush tips are distinct from complete painting presets.
 
+FlowWorkspace routes Close Artwork through Krita’s file_close action. In compact
+mode it hides the docks and document tabs, leaving dock tab visibility to Qt.
+Hiding QMainWindow's own dock tabs triggers a continuous show/hide loop on Android.
+Only new or restored Classic controls and their containers need a deferred check.
+
+On Android, KisSelectionDecoration updates the overlay for one eight-step cycle
+after a selection change, then leaves a static dashed outline. The timer also
+stops for inactive views and hidden selections. Desktop animation is unchanged.
+
 FlowControls::orient changes the existing layout and resets slider constraints on
 each axis change. All three bars use a 60-unit cross axis, with 18-unit tracks and 44-unit handles on the brush rail. Android defaults to a
 60 FPS canvas limit when no explicit value is saved. On builds with Qt update

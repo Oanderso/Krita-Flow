@@ -235,7 +235,7 @@ class FlowWorkspace final : public QObject
         if (files) {
             add("file_new",i18n("New"));
             add("file_open",i18n("Open"));
-            add("file_close",i18n("Close"));
+            add("file_close",i18n("Close Artwork"));
             add("file_save",i18n("Save"));
             add("file_save_as",i18n("Save As"));
             add("import_layer_as_paint_layer",i18n("Import Layer"));
@@ -503,10 +503,12 @@ class FlowWorkspace final : public QObject
 
     bool standardControl(QWidget *w) const
     {
+        // QMainWindow owns the dock tab bars. Hiding them directly makes its
+        // layout show them again, scheduling another check indefinitely.
+        // Hide the docks and let Qt manage their tabs. Only hide document tabs.
         if (w->parentWidget() == win)
             return qobject_cast<QDockWidget*>(w) || qobject_cast<QToolBar*>(w)
-                || qobject_cast<QMenuBar*>(w) || qobject_cast<QStatusBar*>(w)
-                || qobject_cast<QTabBar*>(w);
+                || qobject_cast<QMenuBar*>(w) || qobject_cast<QStatusBar*>(w);
         return qobject_cast<QTabBar*>(w) && qobject_cast<QMdiArea*>(w->parentWidget());
     }
 
@@ -611,9 +613,16 @@ class FlowWorkspace final : public QObject
     bool eventFilter(QObject *obj,QEvent *e) override
     {
         if (compact && canvas->isChecked()) {
-            if (e->type()==QEvent::ChildPolished ||
-                e->type()==QEvent::ShowToParent || e->type()==QEvent::Show) {
-                scheduleCheck();
+            // Only new controls and restored Classic widgets need a check.
+            // Opening a Flow panel or showing a slider must not scan the window.
+            if (e->type() == QEvent::ChildPolished) {
+                auto *child = qobject_cast<QWidget*>(static_cast<QChildEvent*>(e)->child());
+                if (child && (standardControl(child) || qobject_cast<QMdiArea*>(child)))
+                    scheduleCheck();
+            } else if (e->type() == QEvent::ShowToParent || e->type() == QEvent::Show) {
+                auto *widget = qobject_cast<QWidget*>(obj);
+                if (widget && (widget == win || standardControl(widget) || qobject_cast<QMdiArea*>(widget)))
+                    scheduleCheck();
             }
         }
         if (obj==win && e->type()==QEvent::Resize) place();

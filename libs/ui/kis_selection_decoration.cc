@@ -126,6 +126,12 @@ void KisSelectionDecoration::selectionChanged()
 
             if (m_mode == Ants) {
                 m_outlinePath = selection->outlineCache();
+#ifdef Q_OS_ANDROID
+                // Animate one cycle after a change, then leave the outline visible
+                // without waking the renderer while the artist pauses.
+                m_offset = 0;
+                m_antsPen.setDashOffset(0);
+#endif
                 m_antsTimer->start();
             } else {
                 m_thumbnailImage = selection->thumbnailImage();
@@ -186,14 +192,23 @@ void KisSelectionDecoration::slotCanvasResourcesChanged(int key, const QVariant 
 
 void KisSelectionDecoration::antsAttackEvent()
 {
-    KisSelectionSP selection = view()->selection();
-    if (!selection) return;
-
-    if (selectionIsActive()) {
-        m_offset = (m_offset + 1) % (ANT_ADVANCE_WIDTH);
-        m_antsPen.setDashOffset(m_offset);
-        view()->canvasBase()->updateCanvas();
+#ifdef Q_OS_ANDROID
+    if (!view() || !view()->isCurrent() || !m_selectionVisibility ||
+        QApplication::applicationState() != Qt::ApplicationActive || !selectionIsActive()) {
+        m_antsTimer->stop();
+        return;
     }
+#else
+    if (!selectionIsActive()) return;
+#endif
+    m_offset = (m_offset + 1) % ANT_ADVANCE_WIDTH;
+    m_antsPen.setDashOffset(m_offset);
+#ifdef Q_OS_ANDROID
+    view()->canvasBase()->updateCanvasDecorations();
+    if (m_offset == 0) m_antsTimer->stop();
+#else
+    view()->canvasBase()->updateCanvas();
+#endif
 }
 
 void KisSelectionDecoration::toggleSelectionVisibility() {
