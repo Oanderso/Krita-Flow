@@ -11,6 +11,7 @@ An independent Android-focused fork of KDE Krita. The first milestone is based o
 ## Android controls
 
 - Regular Krita Flow installs beside Preview and official Krita.
+- Search All presets for **Pixel Perfect**. At 1 px it replaces two perpendicular steps with a single diagonal connection. Larger sizes use normal brush rendering.
 - Double-tap Brush or Eraser to open its selector. Triple-tap one chip for the native Brush Editor. Close the editor with X. Hold still for 450 ms on each preset to select it, then choose Apply Tag. Back cancels selection. Choose Move Brushes to drag presets to new positions, then Done Moving. A swipe scrolls while browsing. Order is shared across tag and search filters.
 - A vertical three-finger swipe shows the active brush outline at canvas zoom with a pixel readout. Very large tips get a reduced example as well.
 - Flow keeps Krita’s thumbnail generator active while Layers is open.

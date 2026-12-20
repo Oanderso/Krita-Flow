@@ -67,7 +67,7 @@ int main(int argc, char **argv)
     auto *handle = FlowControls::handle(&frame,"Move");
     assert(!handle->icon().isNull());
     assert(handle->icon().pixmap(24,24).toImage().pixelColor(12,8).alpha()>100);
-    QSlider slider(Qt::Vertical,&frame);
+    FlowControls::BrushSlider slider(Qt::Vertical,&frame);
     slider.setGeometry(6,50,48,300);
     slider.setValue(50);
     QImage image(frame.size(),QImage::Format_ARGB32);
@@ -93,7 +93,7 @@ int main(int argc, char **argv)
         text->setAlignment(Qt::AlignCenter);
         text->setFixedSize(56,34);
         stack.addWidget(text);
-        auto *control = new QSlider(Qt::Vertical,&rail);
+        auto *control = new FlowControls::BrushSlider(Qt::Vertical,&rail);
         control->setValue(55);
         stack.addWidget(control,1);
     }

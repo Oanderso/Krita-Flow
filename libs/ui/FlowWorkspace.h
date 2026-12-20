@@ -862,7 +862,7 @@ public:
             value = label(caption,QString());
             lines->addWidget(value);
             stack->addWidget(caption);
-            auto *s = new QSlider(Qt::Vertical,rail);
+            auto *s = new FlowControls::BrushSlider(Qt::Vertical,rail);
             s->setAccessibleName(name);
             s->setRange(0,limit);
             stack->addWidget(s,1,Qt::AlignHCenter);

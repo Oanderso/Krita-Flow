@@ -434,6 +434,10 @@ KisDlgPreferences asks the Android FlowBackup class to open the document picker.
 
 FLOW_REGULAR selects the regular app label and ID and disables debugging. A configured private signer enables the stable release. Otherwise package-installer.sh ships the Android Gradle Plugin’s Apache-licensed apksig library, FlowInstaller and the payload. The helper verifies its output and keeps the permanent signing key on the owner’s PC. The build checks two isolated signing passes. Never distribute a private key in an artifact.
 
+### Pixel Perfect
+
+The Android preset Flow_Pixel_Perfect.kpp uses the native paintbrush engine with FlowPixelPerfect enabled. FlowPixelPath joins samples at 1 px and reports removable orthogonal corners. KisBrushOp keeps the pre-stroke color of the latest dab and its mirrored copies so a correction preserves underlying artwork. The Flow/pixelPerfectInstalled setting seeds the preset once on same-version APK upgrades.
+
 ### Android resource imports and display efficiency
 
 Use File → Import Brushes for supported libraries, presets and tips. File → Libraries

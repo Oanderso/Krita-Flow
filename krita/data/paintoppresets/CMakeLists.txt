@@ -1,3 +1,7 @@
+if(ANDROID)
+    install(FILES Flow_Pixel_Perfect.kpp DESTINATION ${KDE_INSTALL_DATADIR}/krita/paintoppresets)
+endif()
+
 install( FILES
 a\)_Eraser_Circle.kpp
 b\)_Basic-5_Size_default.kpp

@@ -6,6 +6,7 @@
 #include <KisTagModel.h>
 #include <KisTagResourceModel.h>
 #include <QFileInfo>
+#include <QComboBox>
 #include <QInputDialog>
 #include <QMap>
 #include <QMessageBox>
@@ -38,6 +39,7 @@ inline bool apply(QWidget *parent, const Brushes &brushes, const QString &pack =
                                         : i18n("Choose or enter a tag for %1",pack));
     dialog.setComboBoxItems(names);
     dialog.setComboBoxEditable(true);
+    if (auto *combo = dialog.findChild<QComboBox*>()) combo->setCompleter(nullptr);
     dialog.setOkButtonText(i18n("Apply Tag"));
     dialog.setCancelButtonText(pack.isEmpty() ? i18n("Cancel") : i18n("No Tag"));
     if (dialog.exec()!=QDialog::Accepted) return false;

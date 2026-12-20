@@ -5,7 +5,9 @@
 #include <QLabel>
 #include <QVariant>
 #include <QPainter>
+#include <QMouseEvent>
 #include <QSlider>
+#include <QStyle>
 #include <QToolButton>
 
 namespace FlowControls {
@@ -67,16 +69,59 @@ inline void styleRail(QFrame *rail)
         "QLabel { color:white;background:transparent;font-size:12px; }"
         "QToolButton { background:transparent;border:none; }"
         "QToolButton:pressed { background:#666; }"
-        "QSlider { background:transparent; }"
-        "QSlider::groove:vertical {width:18px;background:#777;border-radius:9px;}"
-        "QSlider::groove:horizontal {height:18px;background:#777;border-radius:9px;}"
-        "QSlider::sub-page:horizontal {background:#ddd;border-radius:9px;}"
-        "QSlider::add-page:horizontal {background:#777;border-radius:9px;}"
-        "QSlider::handle:horizontal {width:44px;margin:-13px 0;background:white;border-radius:22px;}"
-        "QSlider::sub-page:vertical {background:#777;border-radius:9px;}"
-        "QSlider::add-page:vertical {background:#ddd;border-radius:9px;}"
-        "QSlider::handle:vertical {height:44px;margin:0 -13px;background:white;border-radius:22px;}"));
+        "QSlider { background:transparent; }"));
 }
+
+// Android styles can replace the groove and thumb metrics. Use the same
+// geometry to draw the control and map drags across its entire touch area.
+class BrushSlider final : public QSlider
+{
+    static constexpr int radius = 22;
+    int offset = 0;
+    bool vertical() const { return orientation()==Qt::Vertical; }
+    int span() const { return qMax(1,(vertical() ? height() : width())-2*radius); }
+    int axis(const QPoint &p) const { return vertical() ? height()-p.y() : p.x(); }
+    int center() const {
+        return radius + QStyle::sliderPositionFromValue(minimum(),maximum(),sliderPosition(),span());
+    }
+    void drag(const QPoint &p) {
+        setSliderPosition(QStyle::sliderValueFromPosition(minimum(),maximum(),axis(p)-offset-radius,span()));
+    }
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        if (vertical()) {
+            painter.translate(width()/2.0,height());
+            painter.rotate(-90);
+        } else painter.translate(0,height()/2.0);
+        painter.setPen(QPen(QColor(122,122,122),18,Qt::SolidLine,Qt::RoundCap));
+        painter.drawLine(radius,0,radius+span(),0);
+        painter.setPen(QPen(QColor(220,220,220),18,Qt::SolidLine,Qt::RoundCap));
+        painter.drawLine(radius,0,center(),0);
+        painter.setPen(QPen(QColor(65,65,65),1));
+        painter.setBrush(Qt::white);
+        painter.drawEllipse(QPoint(center(),0),radius,radius);
+    }
+    void mousePressEvent(QMouseEvent *e) override {
+        if (e->button()!=Qt::LeftButton) { e->ignore(); return; }
+        offset = axis(e->pos())-center();
+        if (qAbs(offset)>radius) offset=0;
+        setSliderDown(true);
+        drag(e->pos());
+        e->accept();
+    }
+    void mouseMoveEvent(QMouseEvent *e) override {
+        if (isSliderDown()) drag(e->pos());
+    }
+    void mouseReleaseEvent(QMouseEvent *e) override {
+        if (e->button()!=Qt::LeftButton || !isSliderDown()) return;
+        drag(e->pos());
+        setSliderDown(false);
+    }
+public:
+    using QSlider::QSlider;
+};
 
 inline QPointF normalized(QPoint point, const QRect &bounds)
 {
