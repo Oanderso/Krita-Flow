@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-#include "../plugins/paintops/defaultpaintops/brush/FlowPixelPath.h"
+#include "../libs/ui/tool/FlowPixelPath.h"
 #include <cassert>
 #include <utility>
 #include <vector>

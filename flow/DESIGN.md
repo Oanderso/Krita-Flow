@@ -436,7 +436,7 @@ FLOW_REGULAR selects the regular app label and ID and disables debugging. A conf
 
 ### Pixel Perfect
 
-The Android preset Flow_Pixel_Perfect.kpp uses the native paintbrush engine with FlowPixelPerfect enabled. FlowPixelPath joins samples at 1 px and reports removable orthogonal corners. KisBrushOp keeps the pre-stroke color of the latest dab and its mirrored copies so a correction preserves underlying artwork. The Flow/pixelPerfectInstalled setting seeds the preset once on same-version APK upgrades.
+The Android preset Flow_Pixel_Perfect.kpp uses the native paintbrush engine with FlowPixelPerfect enabled. KisToolFreehandHelper checks the preset flag and active Pixel Art tags once per stroke. FlowPixelPath joins samples at pixel centers and reports removable orthogonal corners. The helper delays one point and flushes the endpoint on release, keeping all painting in the selected brush engine. The Flow/pixelPerfectInstalled setting seeds the preset once on same-version APK upgrades.
 
 ### Android resource imports and display efficiency
 

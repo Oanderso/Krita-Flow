@@ -12,7 +12,6 @@
 #include "kis_brushop.h"
 
 #include <QRect>
-#include <QtMath>
 
 #include <kis_image.h>
 #include <kis_vec.h>
@@ -67,8 +66,6 @@ KisBrushOp::KisBrushOp(const KisPaintOpSettingsSP settings, KisPainter *painter,
     Q_UNUSED(image);
     Q_ASSERT(settings);
 
-    m_pixelPerfect = settings->getBool(QStringLiteral("FlowPixelPerfect"),false)
-                     && qFuzzyCompare(settings->paintOpSize(),qreal(1));
     m_airbrushData.read(settings.data());
     m_rotationOption.applyFanCornersInfo(this);
 
@@ -106,10 +103,6 @@ KisBrushOp::~KisBrushOp()
 KisSpacingInformation KisBrushOp::paintAt(const KisPaintInformation& info)
 {
     if (!painter()->device()) return KisSpacingInformation(1.0);
-    if (m_pixelPerfect) {
-        paintPixelPath(info.pos(),info.pos());
-        return KisSpacingInformation(1.0);
-    }
 
     KisBrushSP brush = m_brush;
     Q_ASSERT(brush);
@@ -388,41 +381,8 @@ KisTimingInformation KisBrushOp::updateTimingImpl(const KisPaintInformation &inf
     return KisPaintOpPluginUtils::effectiveTiming(&m_airbrushData, &m_rateOption, info);
 }
 
-void KisBrushOp::paintPixelPath(const QPointF &from, const QPointF &to)
-{
-    if (!m_lineCacheDevice) {
-        m_lineCacheDevice = source()->createCompositionSourceDevice();
-        m_lineCacheDevice->setPixel(0,0,painter()->paintColor());
-    }
-    auto device = painter()->device();
-    m_path.line(qFloor(from.x()),qFloor(from.y()),qFloor(to.x()),qFloor(to.y()),
-                [this,&device](int x,int y,bool removeCorner) {
-        // Restore the previous contents, including pixels painted earlier in
-        // this stroke. Clearing the corner would damage existing artwork.
-        if (removeCorner) {
-            for (const auto &saved : qAsConst(m_beforeLastPixel)) {
-                const QPoint pos = saved.first;
-                device->setPixel(pos.x(),pos.y(),saved.second);
-                painter()->addDirtyRect(QRect(pos,QSize(1,1)));
-            }
-        }
-        m_beforeLastPixel.clear();
-        const auto rects = painter()->calculateAllMirroredRects(QRect(x,y,1,1));
-        for (const QRect &rect : rects) {
-            const QPoint pos = rect.topLeft();
-            m_beforeLastPixel.append(qMakePair(pos,device->pixel(pos)));
-        }
-        for (const QRect &rect : rects)
-            painter()->bitBlt(rect.x(),rect.y(),m_lineCacheDevice,0,0,1,1);
-    });
-}
-
 void KisBrushOp::paintLine(const KisPaintInformation& pi1, const KisPaintInformation& pi2, KisDistanceInformation *currentDistance)
 {
-    if (m_pixelPerfect) {
-        paintPixelPath(pi1.pos(),pi2.pos());
-        return;
-    }
     if (m_sharpnessOption.isChecked() && m_brush && (m_brush->width() == 1) && (m_brush->height() == 1)) {
 
         if (!m_lineCacheDevice) {

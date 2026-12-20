@@ -12,8 +12,6 @@
 #define KIS_BRUSHOP_H_
 
 #include "kis_brush_based_paintop.h"
-#include "FlowPixelPath.h"
-#include <KoColor.h>
 #include <kis_brush_based_paintop_settings.h>
 #include <KisStandardOptions.h>
 #include <KisAirbrushOptionData.h>
@@ -77,10 +75,6 @@ private:
     KisFlowOpacityOption2 m_opacityOption;
 
 
-    void paintPixelPath(const QPointF &from, const QPointF &to);
-    bool m_pixelPerfect = false;
-    FlowPixelPath m_path;
-    QVector<QPair<QPoint,KoColor>> m_beforeLastPixel;
     KisPaintDeviceSP m_lineCacheDevice;
 
     QScopedPointer<KisDabRenderingExecutor> m_dabExecutor;
