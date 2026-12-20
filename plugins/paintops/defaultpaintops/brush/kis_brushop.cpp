@@ -394,7 +394,7 @@ void KisBrushOp::paintPixelPath(const QPointF &from, const QPointF &to)
         m_lineCacheDevice = source()->createCompositionSourceDevice();
         m_lineCacheDevice->setPixel(0,0,painter()->paintColor());
     }
-    const auto device = painter()->device();
+    auto device = painter()->device();
     m_path.line(qFloor(from.x()),qFloor(from.y()),qFloor(to.x()),qFloor(to.y()),
                 [this,&device](int x,int y,bool removeCorner) {
         // Restore the previous contents, including pixels painted earlier in
