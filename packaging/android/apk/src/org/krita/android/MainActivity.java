@@ -117,6 +117,37 @@ public class MainActivity extends QtActivity {
         super.onNewIntent(intent);
     }
 
+    // Called synchronously by Krita while the picker grant and temporary directory are valid.
+    public String stageFlowResource(String source, String directory) {
+        Uri uri = Uri.parse(source);
+        if (!"content".equals(uri.getScheme())) return null;
+        android.content.ContentResolver resolver = getContentResolver();
+        String name = null;
+        long size = -1;
+        try (android.database.Cursor cursor = resolver.query(uri, new String[]{
+                android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE},
+                null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int n = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                int s = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                if (n >= 0) name = cursor.getString(n);
+                if (s >= 0 && !cursor.isNull(s)) size = cursor.getLong(s);
+            }
+        } catch (RuntimeException unavailable) {
+            Log.w(TAG, "Resource provider did not supply metadata");
+        }
+        if (name == null || name.isEmpty()) {
+            name = uri.getLastPathSegment();
+            if (name != null) name = name.substring(name.lastIndexOf('/') + 1);
+        }
+        try (java.io.InputStream input = resolver.openInputStream(uri)) {
+            return FlowResourceFile.copy(input, new java.io.File(directory), name, size);
+        } catch (java.io.IOException | RuntimeException error) {
+            Log.w(TAG, "Resource could not be staged: " + error.getClass().getSimpleName());
+            return null;
+        }
+    }
+
     private String getUri(Intent intent) {
         if (intent != null) {
             Uri fileUri = intent.getData();

@@ -278,7 +278,7 @@ On Android the first document starts in Flow. [FlowMode.h](../libs/ui/FlowMode.h
 
 [KisViewManager.cpp](../libs/ui/KisViewManager.cpp) forces standard chrome off for a Flow canvas session without changing the user's visibility preferences. Skip delayed canvas layout restoration in this session. FlowWorkspace hides outgoing controls before restoring the next layout while keeping the Android rendering surface active. A queued check after Qt show and child polish events hides late dockers and document tabs only while the compact workspace is active. Flow sessions hide scrollbars without requesting a fullscreen window transition. FlowWorkspace coalesces view changes, and KisMainWindow schedules a redraw in place for Flow and Xiaomi-family devices. MainActivity recognizes POCO and Redmi brands. Deferred pan compensation checks the current view and transition before touching the controller. If Android closes an expanded toolbar instead of switching, retry once on the next event loop turn unless another transition superseded it. Allow the native normal layout to restore when the action unchecks. Leave other input profiles on native canvas behavior.
 
-Keep overlays outside the saved dock layout. The grip saves normalized coordinates in QSettings on release. Size uses a logarithmic slider, opacity a linear one. User slider actions write to the active canvas resource provider. A 125 ms timer runs while visible to mirror external changes without writing them back.
+Keep overlays outside the saved dock layout. The grip saves normalized coordinates in QSettings on release. Size uses a logarithmic slider, opacity a linear one. User slider actions write to the active canvas resource provider. Relevant canvas resource and tool changes schedule a single refresh within 32 ms. The timer stays off when idle or in the background.
 
 ### 7.2 Layers
 
@@ -422,7 +422,7 @@ opacity. Other readers that ignore this extension may show a hidden reference.
 
 ### Preset editing, layer previews and gesture feedback
 
-FlowWorkspace attaches FlowBrushChips to the native preset list only while borrowing its panel. FlowBrushTap counts completed taps on the same resource. The third triggers show_brush_editor after the panel closes. A 450 ms hold starts a move with a preview and highlighted target. Moving early scrolls. KisTagFilterResourceProxyModel uses Flow/presetOrder in QSettings to rank saved filenames and bundle names, keeping filtered-out resources in the full catalog. Classic keeps its default sorting.
+FlowWorkspace attaches FlowBrushChips to the native preset list only while borrowing its panel. FlowBrushTap counts completed taps on the same resource. The third triggers show_brush_editor after the panel closes. A 450 ms stationary hold toggles selection by resource ID. FlowBrushTags uses native tag models for bulk assignment and prompts after library import for the presets and tips in that storage. Back cancels selection. Move Brushes enables drag to insert with edge scrolling and a highlighted destination. Outside move mode, dragging scrolls. KisTagFilterResourceProxyModel uses Flow/presetOrder in QSettings to rank saved filenames and bundle names, keeping filtered-out resources in the full catalog. Classic keeps its default sorting.
 
 The borrowed Layers widget is visible while its parent dock is hidden. LayerBox::setFlowPanelVisible reconnects the node model to the active canvas idle tasks and releases it on close. The original dock visibility path remains available.
 
@@ -433,3 +433,32 @@ KisTouchGestureAction uses FlowSizePreview on Android. It transforms the brush e
 KisDlgPreferences asks the Android FlowBackup class to open the document picker. FlowArchive handles ZIP format 1, manifest.json and a trailing file count. Qt supplies the app-specific directories and flushes settings and tag files. Import validates entries and stages into private storage. MainActivity applies the staged files before Qt starts, with a rollback journal. No live resource database is restored. Krita reads the tag files during startup. Use trusted backups only.
 
 FLOW_REGULAR selects the regular app label and ID and disables debugging. A configured private signer enables the stable release. Otherwise package-installer.sh ships the Android Gradle Plugin’s Apache-licensed apksig library, FlowInstaller and the payload. The helper verifies its output and keeps the permanent signing key on the owner’s PC. The build checks two isolated signing passes. Never distribute a private key in an artifact.
+
+### Pixel Perfect
+
+The Android preset Flow_Pixel_Perfect.kpp uses the native paintbrush engine with FlowPixelPerfect enabled. KisToolFreehandHelper checks the preset flag and active Pixel Art tags once per stroke. FlowPixelPath joins samples at pixel centers and reports removable orthogonal corners. The helper delays one point and flushes the endpoint on release, keeping all painting in the selected brush engine. The Flow/pixelPerfectInstalled setting seeds the preset once on same-version APK upgrades.
+
+### Android resource imports and display efficiency
+
+Use File → Import Brushes for supported libraries, presets and tips. File → Libraries
+opens the native library manager. Android document providers can return opaque
+content URIs. KisAndroidUtils::stageResource calls MainActivity.stageFlowResource
+to stream the selected document into a private temporary directory using the
+provider display name. The caller keeps the directory alive until the synchronous
+import finishes. The normal Krita storage or preset loader still validates the
+contents. MyPaint presets use the installed MyPaint loader, without requiring a
+separate preview PNG. Brush tips are distinct from complete painting presets.
+
+FlowWorkspace routes Close Artwork through Krita’s file_close action. In compact
+mode it hides the docks and document tabs, leaving dock tab visibility to Qt.
+Hiding QMainWindow's own dock tabs triggers a continuous show/hide loop on Android.
+Only new or restored Classic controls and their containers need a deferred check.
+
+On Android, KisSelectionDecoration updates the overlay for one eight-step cycle
+after a selection change, then leaves a static dashed outline. The timer also
+stops for inactive views and hidden selections. Desktop animation is unchanged.
+
+FlowControls::orient changes the existing layout and resets slider constraints on
+each axis change. All three bars use a 60-unit cross axis, with 18-unit tracks and 44-unit handles on the brush rail. Android defaults to a
+60 FPS canvas limit when no explicit value is saved. On builds with Qt update
+compression, a busy GPU gets one pending retry after 8 ms with combined damage.

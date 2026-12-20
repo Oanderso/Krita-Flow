@@ -62,3 +62,16 @@ PY
 c++ -std=c++17 -Wall -Wextra -Werror flow/test-brush-taps.cpp -o "$test_binary"
 "$test_binary"
 echo "Flow brush tap timing, target changes and cancellation passed"
+
+(
+    resource_classes=$(mktemp -d)
+    trap 'rm -rf "$resource_classes"' EXIT
+    javac -d "$resource_classes" packaging/android/apk/src/org/krita/android/FlowResourceFile.java flow/TestResourceFile.java
+    java -cp "$resource_classes" org.krita.android.TestResourceFile \
+        libs/resources/tests/data/bundles/test1.bundle benchmarks/data/AutoBrush_70px_rotated.kpp \
+        plugins/paintops/mypaint/tests/data/basic.myb libs/brush/tests/data/brush.gbr libs/brush/tests/data/brush.gih libs/brush/tests/data/brushes_by_mar_ka_d338ela.abr
+)
+
+c++ -std=c++17 -Wall -Wextra -Werror flow/test-pixel-path.cpp -o "$test_binary"
+"$test_binary"
+echo "Pixel Perfect corners, repeated samples, reversals and sparse paths passed"

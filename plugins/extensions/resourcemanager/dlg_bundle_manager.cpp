@@ -21,6 +21,14 @@
 #include <ksharedconfig.h>
 #include <KoIcon.h>
 #include <KoFileDialog.h>
+#ifdef Q_OS_ANDROID
+#include <KisAndroidUtils.h>
+#include <FlowBrushTags.h>
+#include <QTemporaryDir>
+#include <QMessageBox>
+#include <KisStorageModel.h>
+#endif
+#include <QSaveFile>
 
 #include <kis_icon.h>
 #include "kis_action.h"
@@ -222,7 +230,16 @@ void DlgBundleManager::addBundle()
                 {"application/x-krita-bundle", "image/x-adobe-brushlibrary", "application/x-photoshop-style-library"});
     dlg.setCaption(i18n("Select the bundle"));
 
-    Q_FOREACH(const QString &filename, dlg.filenames()) {
+    Q_FOREACH(const QString &source, dlg.filenames()) {
+        QString filename = source;
+#ifdef Q_OS_ANDROID
+        QTemporaryDir staged;
+        filename = KisAndroidUtils::stageResource(source,staged.path());
+        if (filename.isEmpty()) {
+            QMessageBox::warning(this,i18n("Import"),i18n("Could not read the selected resource library."));
+            continue;
+        }
+#endif
         if (!filename.isEmpty()) {
             KisCursorOverrideLock cursorLock(Qt::BusyCursor);
 
@@ -258,18 +275,35 @@ void DlgBundleManager::addBundle()
                             QMessageBox::Ok | QMessageBox::Cancel)
                         == QMessageBox::Cancel) {
                     continue;
-                } else {
-                    QFile::remove(newLocation);
                 }
                 cursorLock.lock();
             }
-            QFile::copy(filename, newLocation);
+            // Do not delete a working library before the replacement is complete.
+            QFile input(filename);
+            QSaveFile output(newLocation);
+            bool ok = input.open(QIODevice::ReadOnly) && output.open(QIODevice::WriteOnly);
+            QByteArray chunk(65536, 0);
+            while (ok) {
+                const qint64 n = input.read(chunk.data(),chunk.size());
+                if (n==0) break;
+                ok = n>0 && output.write(chunk.constData(),n)==n;
+            }
+            if (!ok || !output.commit()) {
+                cursorLock.unlock();
+                QMessageBox::warning(this,i18n("Import"),i18n("The resource library could not be copied."));
+                continue;
+            }
 
             // 2. Add the bundle as a storage/update database
             KisResourceStorageSP storage = QSharedPointer<KisResourceStorage>::create(newLocation);
             KIS_ASSERT(!storage.isNull());
             if (!KisResourceLocator::instance()->addStorage(newLocation, storage)) {
                 qWarning() << "Could not add bundle to the storages" << newLocation;
+#ifdef Q_OS_ANDROID
+            } else {
+                cursorLock.unlock();
+                FlowBrushTags::imported(this,newLocation);
+#endif
             }
         }
     }

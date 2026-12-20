@@ -5,6 +5,7 @@
  */
 
 #include "KisResourceLocator.h"
+#include <QSettings>
 
 #include <QApplication>
 #include <QDebug>
@@ -139,6 +140,19 @@ KisResourceLocator::LocatorError KisResourceLocator::initialize(const QString &i
         }
         initializationStatus = InitializationStatus::Initialized;
     }
+
+#ifdef Q_OS_ANDROID
+    // Flow APK updates share the upstream version, so they skip normal
+    // resource installation. Seed this preset once per profile on upgrade.
+    const QString preset = QStringLiteral("/paintoppresets/Flow_Pixel_Perfect.kpp");
+    const QString marker = QStringLiteral("Flow/pixelPerfectInstalled");
+    QSettings config;
+    if (!config.value(marker,false).toBool() &&
+        (QFileInfo::exists(d->resourceLocation+preset) ||
+         QFile::copy(installationResourcesLocation+preset,d->resourceLocation+preset))) {
+        config.setValue(marker,true);
+    }
+#endif
 
     if (!synchronizeDb()) {
         return LocatorError::CannotSynchronizeDb;

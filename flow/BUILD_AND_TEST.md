@@ -311,5 +311,20 @@ the surround and Cancel leaves the previous color intact.
 - On a real tablet, save a custom brush preset and tag, keyboard shortcut, canvas profile, palette and reordered grid. Export both ways. Restore on a clean regular install. Compare all items after cold start. Check that drawings do not change.
 - In Flow open Layers, paint on separate layers, hide and reopen, switch documents and return to Classic. Verify thumbnails refresh without leaving the hidden dock visible.
 - Compare a round and asymmetric brush at 50%, 100% and 200% zoom. Rotate the canvas. Check the temporary outline and pixel badge during a vertical three-finger drag and their removal on release or cancellation.
-- Triple-tap a brush with pen, finger and mouse. Verify one editor for the selected preset. Hold, drag beyond one row and release. Verify persistence after relaunch and correct tag filtering.
+- Triple-tap a brush with pen, finger and mouse. Close the editor with X. Hold two brushes still and check both badges. Press Back to clear, repeat, then apply a new tag and verify the filtered results. Select Move Brushes, drag beyond one row and release. Check insertion order after reopening. Import a brush bundle and choose an existing tag, then check No Tag with another pack. Exercise Gradient, Transform, Lasso and Move from the top bar.
 - Install consecutive versions with the same signing directory using adb install -r. Verify data retention. The CI duplicate signing check proves signer reuse only.
+
+### Android brush imports and power checks
+
+Run the input and Flow controls tests above. The Java fixture test checks stream
+copy integrity and rejection of truncated or unsafe input. It does not parse
+the brush contents. Test File → Import Brushes from Downloads and an Android
+provider that returns a numeric document ID. Try a bundle, KPP, ABR, GBR, GIH
+and MYB. Check the active library list and brush tips as well as presets, restart,
+then verify duplicate and invalid library handling.
+
+Rotate each bar repeatedly using the grip. Check both slider positions, labels
+and drag response. Compare power on the same tablet using matched screen
+brightness, canvas size and brush. Measure an idle canvas, drawing and background
+separately. Check saved frame limits before comparing. Verify rapid stylus
+strokes and screen rotation leave no stale canvas tiles.

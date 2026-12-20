@@ -49,6 +49,9 @@ public:
         , m_useDirtyPresets(false) {}
 
     ~KisPresetDelegate() override {}
+#ifdef Q_OS_ANDROID
+    QSet<int> markedPresets;
+#endif
 
     /// reimplemented
     void paint(QPainter *, const QStyleOptionViewItem &, const QModelIndex &) const override;
@@ -150,6 +153,23 @@ void KisPresetDelegate::paint(QPainter * painter, const QStyleOptionViewItem & o
         icon.paint(painter, QRect(paintRect.x() + paintRect.height() - 25, paintRect.y() + paintRect.height() - 25, 25, 25));
     }
 
+#ifdef Q_OS_ANDROID
+    if (!markedPresets.isEmpty()) {
+        if (markedPresets.contains(index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt())) {
+            painter->setRenderHint(QPainter::Antialiasing);
+            painter->setPen(QPen(Qt::white,3));
+            painter->setBrush(QColor(24,110,200,65));
+            painter->drawRect(option.rect.adjusted(2,2,-2,-2));
+            const QPoint center = paintRect.topRight()+QPoint(-12,12);
+            painter->setBrush(QColor(15,85,165));
+            painter->drawEllipse(center,10,10);
+            painter->drawLine(center+QPoint(-5,0),center+QPoint(-1,4));
+            painter->drawLine(center+QPoint(-1,4),center+QPoint(5,-4));
+        }
+        painter->restore();
+        return;
+    }
+#endif
     if (option.state & QStyle::State_Selected) {
         painter->setCompositionMode(QPainter::CompositionMode_HardLight);
         painter->setOpacity(1.0);
@@ -165,6 +185,14 @@ void KisPresetDelegate::paint(QPainter * painter, const QStyleOptionViewItem & o
     painter->restore();
 
 }
+
+#ifdef Q_OS_ANDROID
+void KisPresetChooser::setMarkedPresets(const QSet<int> &ids)
+{
+    m_delegate->markedPresets = ids;
+    m_chooser->update();
+}
+#endif
 
 KisPresetChooser::KisPresetChooser(QWidget *parent)
     : QWidget(parent)

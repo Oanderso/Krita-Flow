@@ -2,6 +2,13 @@
 #include "../libs/ui/FlowBrushTap.h"
 #include <cassert>
 int main() {
+    using Press = FlowBrushPress;
+    assert(Press::resolve(false,false,false)==Press::Waiting);
+    assert(Press::resolve(false,false,true)==Press::Marked);
+    assert(Press::resolve(false,true,true)==Press::Scrolling);
+    assert(Press::resolve(false,true,false)==Press::Scrolling);
+    assert(Press::resolve(true,false,true)==Press::Waiting);
+    assert(Press::resolve(true,true,false)==Press::Moving);
     FlowBrushTap taps;
     assert(!taps.tap(5,0,400));
     assert(!taps.tap(5,151,400));

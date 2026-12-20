@@ -11,8 +11,11 @@ An independent Android-focused fork of KDE Krita. The first milestone is based o
 ## Android controls
 
 - Regular Krita Flow installs beside Preview and official Krita.
-- Double-tap Brush or Eraser to open its selector. Triple-tap one chip for the native Brush Editor. Hold for 450 ms until the chip lifts, then drag it onto the desired position. A quick swipe scrolls. Order is shared across tag and search filters.
+- Search All presets for **Pixel Perfect**. This preset and every brush tagged **Pixel Art** use a pixel-aligned freehand path with thin diagonal corners. Use a 1 px solid tip for a single-pixel line.
+- Double-tap Brush or Eraser to open its selector. Triple-tap one chip for the native Brush Editor. Close the editor with X. Hold still for 450 ms on each preset to select it, then choose Apply Tag. Back cancels selection. Choose Move Brushes to drag presets to new positions, then Done Moving. A swipe scrolls while browsing. Order is shared across tag and search filters.
 - A vertical three-finger swipe shows the active brush outline at canvas zoom with a pixel readout. Very large tips get a reduced example as well.
+- Choose **File → Close Artwork** to close the current canvas. Krita prompts you to save unsaved changes.
+- Selection outlines on Android animate briefly after a change, then stay visible while the canvas is idle.
 - Flow keeps Krita’s thumbnail generator active while Layers is open.
 - A dedicated default Android Canvas Input profile, **Krita Flow**. Desktop shortcuts remain available and users can return to Krita Default in Settings.
 - Two-finger tap undo, three-finger tap redo, one-finger hold merged-color sampling and two-finger canvas navigation reuse Krita's existing recognizer.
@@ -20,7 +23,7 @@ An independent Android-focused fork of KDE Krita. The first milestone is based o
 - Finger painting defaults to off on Android. It can be enabled in Krita's general touch settings for penless devices.
 - Tap the canvas with five fingers to switch between Flow and the full Classic Krita workspace. Four fingers hide the controls and restore the previous mode on the next tap.
 - Drag the grip above Size and Opacity to move both sliders together. The position persists across launches.
-- Tap Brush, Tools, Layers or the foreground swatch at upper right. Tap outside to dismiss. File also offers Classic mode.
+- Use Gradient, Transform, Lasso and Move directly from the tool bar. Tap Brush, Tools, Layers or the foreground swatch at upper right. Tap outside to dismiss. File also offers Classic mode.
 - Larger default layer thumbnails, visibility toggles and layer controls on Android.
 - Android stylus barrel-button presses switch between separate brush and eraser presets in Flow through either native stylus button events or the F21 key path used by some OPPO/OnePlus pens. Input-device haptic feedback is adjustable from 0–100% in Tablet Settings and never falls back to vibrating the tablet body.
 

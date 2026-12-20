@@ -34,6 +34,13 @@
 
 #include <KoIcon.h>
 #include <KoFileDialog.h>
+#ifdef Q_OS_ANDROID
+#include <KisAndroidUtils.h>
+#include <FlowBrushTags.h>
+#include <QTemporaryDir>
+#include <QMessageBox>
+#include <KisStorageModel.h>
+#endif
 #include <KisKineticScroller.h>
 #include <KisMimeDatabase.h>
 #include "KisPopupButton.h"
@@ -337,7 +344,24 @@ void KisResourceItemChooser::slotButtonClicked(int button)
         dialog.setMimeTypeFilters(mimeTypes);
         dialog.setDefaultDir(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
         dialog.setCaption(i18nc("@title:window", "Choose File to Add"));
-        Q_FOREACH(const QString &filename, dialog.filenames()) {
+        Q_FOREACH(const QString &source, dialog.filenames()) {
+            QString filename = source;
+#ifdef Q_OS_ANDROID
+            QTemporaryDir staged;
+            filename = KisAndroidUtils::stageResource(source,staged.path());
+            if (filename.isEmpty()) {
+                QMessageBox::warning(this,i18n("Import"),i18n("Could not read the selected resource."));
+                continue;
+            }
+            const QString ext = QFileInfo(filename).suffix().toLower();
+            if (ext == "bundle" || ext == "abr" || ext == "asl") {
+                if (!KisStorageModel::instance()->importStorage(filename,KisStorageModel::None))
+                    QMessageBox::warning(this,i18n("Import"),i18n("The library is invalid, already installed or could not be copied."));
+                else
+                    FlowBrushTags::imported(this,filename);
+                continue;
+            }
+#endif
             if (QFileInfo(filename).exists() && QFileInfo(filename).isReadable()) {
 
                 KoResourceSP previousResource = this->currentResource();

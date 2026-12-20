@@ -16,7 +16,7 @@ on:
         required: false
   workflow_dispatch:
   push:
-    branches: [main, Local-Changes]
+    branches: [main, Local-Changes, build/flow-import-power-bars]
     paths:
       - 'libs/**'
       - 'krita/**'

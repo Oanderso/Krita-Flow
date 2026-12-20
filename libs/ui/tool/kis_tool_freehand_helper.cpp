@@ -6,6 +6,14 @@
 
 #include "kis_tool_freehand_helper.h"
 
+#ifdef Q_OS_ANDROID
+#include "FlowPixelPath.h"
+#include <KisResourceModelProvider.h>
+#include <KisResourceModel.h>
+#include <KisResourceTypes.h>
+#include <KisTag.h>
+#include <brushengine/kis_paintop_settings.h>
+#endif
 #include <QTimer>
 #include <QElapsedTimer>
 #include <QQueue>
@@ -54,6 +62,25 @@ const qreal SPACING_UPDATE_INTERVAL = 50.0;
 // used when airbrushing.
 const qreal TIMING_UPDATE_INTERVAL = 50.0;
 
+#ifdef Q_OS_ANDROID
+static bool useFlowPixelPath(const KisPaintOpPresetSP &preset)
+{
+    if (!preset) return false;
+    if (preset->settings()->getBool(QStringLiteral("FlowPixelPerfect"),false)) return true;
+    if (preset->resourceId()<0) return false;
+
+    // Resolve the tag once per stroke, including tags applied since selection.
+    const auto *model = KisResourceModelProvider::resourceModel(ResourceType::PaintOpPresets);
+    const auto tags = model->tagsForResource(preset->resourceId());
+    for (const auto &tag : tags) {
+        if (tag->url().compare(QStringLiteral("Pixel Art"),Qt::CaseInsensitive)==0 ||
+            tag->name(false).compare(QStringLiteral("Pixel Art"),Qt::CaseInsensitive)==0)
+            return true;
+    }
+    return false;
+}
+#endif
+
 struct KisToolFreehandHelper::Private
 {
     KoCanvasResourceProvider *resourceManager;
@@ -87,6 +114,10 @@ struct KisToolFreehandHelper::Private
     bool hasTentativePixel;
 
     KisSmoothingOptionsSP smoothingOptions;
+#ifdef Q_OS_ANDROID
+    bool flowPixels = false;
+    FlowPixelPath pixelPath;
+#endif
 
     // fake random sources for hovering outline *only*
     KisRandomSourceSP fakeDabRandomSource;
@@ -105,7 +136,7 @@ struct KisToolFreehandHelper::Private
     KisPaintOpUtils::PositionHistory lastCursorPos;
 
     // Stabilizer data
-    bool usingStabilizer;
+    bool usingStabilizer = false;
     QQueue<KisPaintInformation> stabilizerDeque;
     QTimer stabilizerPollTimer;
     KisStabilizedEventsSampler stabilizedSampler;
@@ -355,6 +386,18 @@ void KisToolFreehandHelper::initPaintImpl(qreal startAngle,
         m_d->asyncUpdateHelper.startUpdateStream(m_d->strokesFacade, m_d->strokeId);
     }
 
+#ifdef Q_OS_ANDROID
+    const auto preset = resourceManager->resource(KoCanvasResource::CurrentPaintOpPreset).value<KisPaintOpPresetSP>();
+    m_d->flowPixels = useFlowPixelPath(preset);
+    if (m_d->flowPixels) m_d->usingStabilizer = false;
+    if (m_d->flowPixels) {
+        m_d->pixelPath = FlowPixelPath();
+        Private::setPaintInfoPixelPos(m_d->previousPaintInformation,Private::toPixelPos(pi.pos()));
+        m_d->olderPaintInformation = m_d->previousPaintInformation;
+        if (airbrushing) paintAt(m_d->previousPaintInformation);
+        return;
+    }
+#endif
     if (m_d->smoothingOptions->smoothingType() == KisSmoothingOptions::STABILIZER) {
         stabilizerStart(m_d->previousPaintInformation);
     }
@@ -511,6 +554,33 @@ void KisToolFreehandHelper::paint(KisPaintInformation &info)
      *    stands for $3 \Sigma$
      */
 
+#ifdef Q_OS_ANDROID
+    if (m_d->flowPixels) {
+        const QPoint from = Private::toPixelPos(m_d->previousPaintInformation.pos());
+        const QPoint to = Private::toPixelPos(info.pos());
+        if (from==to) {
+            if (m_d->airbrushingTimer.isActive()) paintAt(info);
+            return;
+        }
+        const int steps = qMax(qAbs(to.x()-from.x()),qAbs(to.y()-from.y()));
+        // Delay the latest pixel so a turn can replace it before the engine
+        // paints it. All dabs still use the selected preset and its sensors.
+        m_d->pixelPath.line(from.x(),from.y(),to.x(),to.y(),[&](int x,int y,bool corner) {
+            if (QPoint(x,y)==from) return;
+            if (!corner && m_d->hasTentativePixel) {
+                paintLine(m_d->olderPaintInformation,m_d->tentativePaintInformation);
+                m_d->olderPaintInformation = m_d->tentativePaintInformation;
+            }
+            const qreal t = qreal(qMax(qAbs(x-from.x()),qAbs(y-from.y())))/steps;
+            m_d->tentativePaintInformation = KisPaintInformation::mix(
+                QPointF(x+0.5,y+0.5),t,m_d->previousPaintInformation,info);
+            m_d->hasTentativePixel = true;
+        });
+        m_d->previousPaintInformation = m_d->tentativePaintInformation;
+        if (m_d->airbrushingTimer.isActive()) m_d->airbrushingTimer.start();
+        return;
+    }
+#endif
     KisPaintInformation lastUsedPaintInformation;
 
     if (m_d->smoothingOptions->smoothingType() == KisSmoothingOptions::WEIGHTED_SMOOTHING
@@ -702,6 +772,12 @@ void KisToolFreehandHelper::paint(KisPaintInformation &info)
 
 void KisToolFreehandHelper::endPaint()
 {
+#ifdef Q_OS_ANDROID
+    if (m_d->flowPixels && m_d->hasTentativePixel) {
+        paintLine(m_d->olderPaintInformation,m_d->tentativePaintInformation);
+        m_d->hasTentativePixel = false;
+    }
+#endif
     if (!m_d->hasPaintAtLeastOnce) {
         paintAt(m_d->previousPaintInformation);
     } else if (m_d->smoothingOptions->smoothingType() != KisSmoothingOptions::NO_SMOOTHING) {
@@ -713,7 +789,7 @@ void KisToolFreehandHelper::endPaint()
         m_d->airbrushingTimer.stop();
     }
 
-    if (m_d->smoothingOptions->smoothingType() == KisSmoothingOptions::STABILIZER) {
+    if (m_d->usingStabilizer) {
         stabilizerEnd();
     }
 
@@ -937,6 +1013,9 @@ void KisToolFreehandHelper::slotSmoothingTypeChanged()
     if (!isRunning()) {
         return;
     }
+#ifdef Q_OS_ANDROID
+    if (m_d->flowPixels) return;
+#endif
     KisSmoothingOptions::SmoothingType currentSmoothingType =
             m_d->smoothingOptions->smoothingType();
     if (m_d->usingStabilizer

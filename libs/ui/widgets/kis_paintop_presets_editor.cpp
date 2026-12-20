@@ -9,6 +9,10 @@
 #include "widgets/kis_paintop_presets_editor.h"
 
 #include <QList>
+#ifdef Q_OS_ANDROID
+#include "../FlowIcons.h"
+#include <KisPopupButton.h>
+#endif
 #include <QHBoxLayout>
 #include <QToolButton>
 #include <QGridLayout>
@@ -93,6 +97,18 @@ KisPaintOpPresetsEditor::KisPaintOpPresetsEditor(KisCanvasResourceProvider * res
     m_d->favoriteResManager = favoriteResourceManager;
 
     m_d->uiWdgPaintOpPresetSettings.setupUi(this);
+#ifdef Q_OS_ANDROID
+    if (auto *popup = qobject_cast<KisPopupButton*>(parent)) {
+        auto *closeEditor = new QToolButton(this);
+        closeEditor->setAccessibleName(i18n("Close Brush Editor"));
+        closeEditor->setIcon(FlowIcons::icon(FlowIcons::Close));
+        closeEditor->setIconSize(QSize(26,26));
+        closeEditor->setFixedSize(48,48);
+        closeEditor->setStyleSheet(QStringLiteral("background:#444;border:1px solid #aaa;border-radius:8px;"));
+        m_d->uiWdgPaintOpPresetSettings.brushEditorDashboard->insertWidget(0,closeEditor);
+        connect(closeEditor,&QToolButton::clicked,popup,&KisPopupButton::hidePopupWidget);
+    }
+#endif
 
     m_d->layout = new QGridLayout(m_d->uiWdgPaintOpPresetSettings.frmOptionWidgetContainer);
 
